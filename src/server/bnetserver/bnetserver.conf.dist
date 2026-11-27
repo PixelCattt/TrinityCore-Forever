@@ -37,9 +37,9 @@
 #        Description: Logs directory setting.
 #        Important:   LogsDir needs to be quoted, as the string might contain space characters.
 #                     Logs directory must exist, or log file creation will be disabled.
-#        Default:     "" - (Log files will be stored in the current path)
+#        Default:     "." - (Log files will be stored in the current path)
 
-LogsDir = ""
+LogsDir = "."
 
 #
 #    MaxPingTime
@@ -84,7 +84,7 @@ LoginREST.Port = 8081
 LoginREST.ExternalAddress=127.0.0.1
 LoginREST.LocalAddress=127.0.0.1
 LoginREST.TicketDuration=3600
-LoginREST.DefaultAccountDomain = "local"
+LoginREST.DefaultAccountDomain = "WOW.LOCAL"
 
 #
 #    ProxyProtocol.TrustedProxies
@@ -240,11 +240,11 @@ WrongPass.BanType = 0
 
 #
 #    WrongPass.Logging
-#        Description: Additionally log attempted wrong password logging
-#        Default:     0 - (Disabled)
-#                     1 - (Enabled)
+#        Description: Log attempted Wrong Password
+#        Default:     1 - (Enabled)
+#                     0 - (Disabled)
 
-WrongPass.Logging = 0
+WrongPass.Logging = 1
 
 #
 #    BanExpiryCheckInterval
@@ -413,12 +413,11 @@ Updates.CleanDeadRefMaxCount = 3
 ###################################################################################################
 
 ###################################################################################################
-#
-#  LOGGING SYSTEM SETTINGS
+# LOGGING SYSTEM SETTINGS
 #
 #  Appender config values: Given an appender "name"
 #    Appender.name
-#        Description: Defines 'where to log'
+#        Description: Defines 'where to log'.
 #        Format:      Type,LogLevel,Flags,optional1,optional2,optional3
 #
 #                     Type
@@ -441,11 +440,14 @@ Updates.CleanDeadRefMaxCount = 3
 #                         1 - Prefix Timestamp to the text
 #                         2 - Prefix Log Level to the text
 #                         4 - Prefix Log Filter type to the text
-#                         8 - Append timestamp to the log file name. Format: YYYY-MM-DD_HH-MM-SS (Only used with Type = 2)
-#                        16 - Make a backup of existing file before overwrite (Only used with Mode = w)
+#                         8 - Append timestamp to the log file name. Format: YYYY-MM-DD_HH-MM-SS
+#                             (Only used with Type = 2)
+#                        16 - Make a backup of existing file before overwrite
+#                             (Only used with Mode = w)
 #
 #                     Colors (read as optional1 if Type = Console)
-#                         Format: "fatal error warn info debug trace"
+#                         Format: "fatal error warn info debug trace" | Example: "13 11 9 5 3 1"
+#
 #                         0 - BLACK
 #                         1 - RED
 #                         2 - GREEN
@@ -461,7 +463,6 @@ Updates.CleanDeadRefMaxCount = 3
 #                        12 - LMAGENTA
 #                        13 - LCYAN
 #                        14 - WHITE
-#                         Example: "13 11 9 5 3 1"
 #
 #                     File: Name of the file (read as optional1 if Type = File)
 #                         Allows to use one "%s" to create dynamic files
@@ -473,13 +474,17 @@ Updates.CleanDeadRefMaxCount = 3
 #                     MaxFileSize: Maximum file size of the log file before creating a new log file
 #                     (read as optional3 if Type = File)
 #                         Size is measured in bytes expressed in a 64-bit unsigned integer.
-#                         Maximum value is 4294967295 (4 GB). Leave blank for no limit.
+#                         Maximum value is 4294967295 (4 GiB). Leave blank for no limit.
 #                         NOTE: Does not work with dynamic filenames.
-#                         Example:  536870912 (512 MB)
+#                         Example:  536870912 (512 MiB)
+#
+#                     MaxBackups: Number of rotated backups ("<file>.<timestamp>") to keep; older ones are deleted
+#                     (read as optional4 if Type = File). Leave blank to keep all. With MaxFileSize this caps the disk space.
+#                         Example:  5
 #
 
-Appender.Console=1,2,0
-Appender.Bnet=2,2,0,Bnet.log,w
+Appender.Console = 1,3,3
+Appender.BNet    = 2,3,3,BNet.log,w,1073741824,4
 
 #  Logger config values: Given a logger "name"
 #    Logger.name
@@ -495,19 +500,21 @@ Appender.Bnet=2,2,0,Bnet.log,w
 #                         5 - (Error)
 #                         6 - (Fatal)
 #
-#                     AppenderList: List of appenders linked to logger
-#                     (Using spaces as separator).
+#                     AppenderList: List of Appenders linked to the Logger (Using spaces as separator).
 #
 
-Logger.root=3,Console Bnet
-Logger.realmlist=3,Console Bnet
-Logger.server.http=3,Console Bnet
-Logger.server.http.login=3,Console Bnet
-Logger.server.http.dispatcher.login=3,Console Bnet
-Logger.server.http.session.login=3,Console Bnet
-Logger.session=3,Console Bnet
-Logger.session.packets=3,Console Bnet
-Logger.sql.updates=3,Console Bnet
+Logger.root=3,Console BNet
+Logger.realmlist=3,Console BNet
+
+Logger.server.http=3,Console BNet
+Logger.server.http.dispatcher.login=3,Console BNet
+Logger.server.http.login=3,Console BNet
+Logger.server.http.session.login=3,Console BNet
+
+Logger.session=3,Console BNet
+Logger.session.packets=3,Console BNet
+
+Logger.sql.updates=3,Console BNet
 
 #
 ###################################################################################################

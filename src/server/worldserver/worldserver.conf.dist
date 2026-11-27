@@ -93,9 +93,9 @@ DataDir = "."
 #        Description: Logs directory setting.
 #        Important:   LogsDir needs to be quoted, as the string might contain space characters.
 #                     Logs directory must exist, or log file creation will be disabled.
-#        Default:     "" - (Log files will be stored in the current path)
+#        Default:     "." - (Log files will be stored in the current path)
 
-LogsDir = ""
+LogsDir = "."
 
 #
 #    LoginDatabaseInfo
@@ -672,27 +672,6 @@ AddonChannel = 1
 #        Default:     1
 
 MapUpdate.Threads = 1
-
-#
-#    Bots.SkipClientPackets
-#        Description: Do not build object update packets (create, values, out of range, destroy) for bot
-#                     sessions. A bot has no client, so these packets were built and then thrown away; on a
-#                     busy bot realm that is a large part of every map update. What the server knows about
-#                     visibility is kept as before. No effect on a realm without bots.
-#        Default:     1 - (Enabled)
-#                     0 - (Disabled, build them as before; for comparing timings)
-
-Bots.SkipClientPackets = 1
-
-#
-#    Bots.SkipClientVisibility
-#        Description: A bot keeps no list of what its (missing) client has in view, so the visibility checks
-#                     for every object near a bot are not run when it moves. That list only ever decides which
-#                     packets a player gets. What others see of the bot and creature aggro are unchanged.
-#        Default:     1 - (Enabled)
-#                     0 - (Disabled, check as before; for comparing timings)
-
-Bots.SkipClientVisibility = 1
 
 #
 #    WorldTickStats.Log
@@ -1665,7 +1644,7 @@ FlashAtStart = 1
 #        Example:     "Welcome to John's Server!@This server is proud to be powered by TrinityCore."
 #        Default:     "Welcome to a TrinityCore server."
 
-Motd = "Welcome to a TrinityCore server."
+Motd = "Welcome to ForeverCore (A TrinityCore Fork for WoW: Forever)."
 
 #
 #    Server.LoginInfo
@@ -1815,7 +1794,7 @@ Updates.AutoSetup   = 1
 #        Default:     1 - (Enabled)
 #                     0 - (Disabled)
 
-Updates.Redundancy  = 1
+Updates.Redundancy = 1
 
 #
 #    Updates.ArchivedRedundancy
@@ -3278,9 +3257,9 @@ Wintergrasp.PlayerMin = 0
 #
 #     Wintergrasp.PlayerMinLvl
 #         Description: Required character level for the Wintergrasp battle.
-#         Default:     77
+#         Default:     75
 
-Wintergrasp.PlayerMinLvl = 77
+Wintergrasp.PlayerMinLvl = 75
 
 #
 #     Wintergrasp.BattleTimer
@@ -3292,7 +3271,7 @@ Wintergrasp.BattleTimer = 30
 #
 #     Wintergrasp.NoBattleTimer
 #         Description: Time (in minutes) between Wintergrasp battles.
-#         Default:     150
+#         Default:     150 - (3 Hours)
 
 Wintergrasp.NoBattleTimer = 150
 
@@ -4744,7 +4723,7 @@ BlackMarket.UpdatePeriod = 24
 #                         1 - (Console)
 #                         2 - (File)
 #                         3 - (DB)
-#                         4 - (Crash ring, in memory, see CrashRing below)
+#                         4 - (Crash Log | Only in Memory)
 #
 #                     LogLevel
 #                         0 - (Disabled)
@@ -4766,7 +4745,8 @@ BlackMarket.UpdatePeriod = 24
 #                             (Only used with Mode = w)
 #
 #                     Colors (read as optional1 if Type = Console)
-#                         Format: "fatal error warn info debug trace"
+#                         Format: "fatal error warn info debug trace" | Example: "13 11 9 5 3 1"
+#
 #                         0 - BLACK
 #                         1 - RED
 #                         2 - GREEN
@@ -4782,7 +4762,6 @@ BlackMarket.UpdatePeriod = 24
 #                        12 - LMAGENTA
 #                        13 - LCYAN
 #                        14 - WHITE
-#                         Example: "13 11 9 5 3 1"
 #
 #                     File: Name of the file (read as optional1 if Type = File)
 #                         Allows to use one "%s" to create dynamic files
@@ -4794,24 +4773,25 @@ BlackMarket.UpdatePeriod = 24
 #                     MaxFileSize: Maximum file size of the log file before creating a new log file
 #                     (read as optional3 if Type = File)
 #                         Size is measured in bytes expressed in a 64-bit unsigned integer.
-#                         Maximum value is 4294967295 (4 GB). Leave blank for no limit.
+#                         Maximum value is 4294967295 (4 GiB). Leave blank for no limit.
 #                         NOTE: Does not work with dynamic filenames.
-#                         Example:  536870912 (512 MB)
+#                         Example:  536870912 (512 MiB)
 #
 #                     MaxBackups: Number of rotated backups ("<file>.<timestamp>") to keep; older ones are deleted
 #                     (read as optional4 if Type = File). Leave blank to keep all. With MaxFileSize this caps the disk space.
 #                         Example:  5
 #
-#                     CrashRing (Type = 4): keeps the last N log lines in memory for the crash report (the .log file next to the
+#                     Crash Log (Type = 4): keeps the last N log lines in memory for the crash report (the .log file next to the
 #                     .dmp and .txt in the Crashes folder). optional1 = N (default 200, at most 1024). Link it to the loggers whose
 #                     lines should appear, as done for root and server below.
 #
 
-Appender.Console=1,3,0
-Appender.Server=2,2,0,Server.log,w,104857600,3
-Appender.GM=2,2,1,GM.log
-Appender.DBErrors=2,2,0,DBErrors.log,w
-Appender.CrashRing=4,3,7,300
+Appender.Console  = 1,3,3
+Appender.Server   = 2,3,3,Server.log,w,1073741824,4
+Appender.GM       = 2,3,3,GM.log,w,1073741824,4
+Appender.DB       = 2,3,3,DB.log,w,1073741824,4
+
+Appender.CrashLog = 4,3,3,500
 
 #  Logger config values: Given a logger "name"
 #    Logger.name
@@ -4827,84 +4807,110 @@ Appender.CrashRing=4,3,7,300
 #                         5 - (Error)
 #                         6 - (Fatal)
 #
-#                     AppenderList: List of appenders linked to logger
-#                     (Using spaces as separator).
+#                     AppenderList: List of Appenders linked to the Logger (Using spaces as separator).
 #
 
-Logger.root=5,Console Server CrashRing
-Logger.server=3,Console Server CrashRing
-Logger.commands.gm=3,Console GM
-Logger.scripts.hotswap=3,Console Server
-Logger.sql.sql=5,Console DBErrors
-Logger.sql.updates=3,Console Server
-Logger.mmaps=3,Server
-Logger.entities.player.talents=4,Console Server
-#Logger.scripts.classic.firewalker=3,Console Server
+Logger.root=3,Console Server CrashLog
 
-#Logger.addon=3,Console Server
-#Logger.ahbot=3,Console Server
-#Logger.auctionHouse=3,Console Server
-#Logger.bg.arena=3,Console Server
-#Logger.bg.battlefield=3,Console Server
-#Logger.bg.battleground=3,Console Server
-#Logger.bg.reportpvpafk=3,Console Server
-#Logger.chat.log=3,Console Server
-#Logger.calendar=3,Console Server
-#Logger.chat.system=3,Console Server
-#Logger.cheat=3,Console Server
-#Logger.commands.ra=3,Console Server
-#Logger.condition=3,Console Server
-#Logger.criteria=3,Console Server
-#Logger.criteria.achievement=3,Console Server
-#Logger.entities.areatrigger=3,Console Server
-#Logger.entities.faction=3,Console Server
-#Logger.entities.gameobject=3,Console Server
-#Logger.entities.pet=3,Console Server
-#Logger.entities.player=3,Console Server
-#Logger.entities.player.character=3,Console Server
-#Logger.entities.player.dump=3,Console Server
-#Logger.entities.player.items=3,Console Server
-#Logger.entities.player.loading=3,Console Server
-#Logger.entities.player.skills=3,Console Server
-#Logger.entities.transport=3,Console Server
-#Logger.entities.unit=3,Console Server
-#Logger.entities.unit.ai=3,Console Server
-#Logger.entities.vehicle=3,Console Server
-#Logger.gameevent=3,Console Server
-#Logger.guild=3,Console Server
-#Logger.instance.locks=3,Console Server
-#Logger.lfg=3,Console Server
-#Logger.loot=3,Console Server
-#Logger.maps.script=3,Console Server
-#Logger.maps=3,Console Server
-#Logger.misc=3,Console Server
-#Logger.mmaps.tiles=3,Console Server
-#Logger.movement.flightpath=3,Console Server
-#Logger.movement.motionmaster=3,Console Server
-#Logger.movement.splinechain=3,Console Server
-#Logger.network=3,Console Server
-#Logger.network.kick=3,Console Server
-#Logger.network.opcode=3,Console Server
-#Logger.network.soap=3,Console Server
-#Logger.outdoorpvp=3,Console Server
-#Logger.phase=3,Console Server
-#Logger.pool=3,Console Server
-#Logger.rbac=3,Console Server
-#Logger.scenes=3,Console Server
-#Logger.scripts=3,Console Server
-#Logger.scripts.ai=3,Console Server
-#Logger.scripts.ai.escortai=3,Console Server
-#Logger.scripts.ai.followerai=3,Console Server
-#Logger.scripts.ai.petai=3,Console Server
-#Logger.scripts.ai.sai=3,Console Server
-#Logger.server.bnetserver=3,Console Server
-#Logger.spells=3,Console Server
-#Logger.spells.aura.effect=3,Console Server
-#Logger.spells.aura.effect.nospell=3,Console Server
-#Logger.spells.effect=3,Console Server
-#Logger.spells.effect.nospell=3,Console Server
-#Logger.sql.dev=3,Console Server
-#Logger.sql.driver=3,Console Server
+Logger.addon=3,Console Server
+Logger.ahbot=3,Console Server
+Logger.auctionHouse=3,Console Server
+
+Logger.bg.arena=3,Console Server
+Logger.bg.battlefield=3,Console Server
+Logger.bg.battleground=3,Console Server
+Logger.bg.reportpvpafk=3,Console Server
+
+Logger.calendar=3,Console Server
+
+Logger.chat.log=3,Console Server
+Logger.chat.system=3,Console Server
+
+Logger.cheat=3,Console Server
+
+Logger.commands.gm=3,Console Server GM
+Logger.commands.ra=3,Console Server
+
+Logger.condition=3,Console Server
+
+Logger.criteria=3,Console Server
+Logger.criteria.achievement=3,Console Server
+
+Logger.entities.areatrigger=3,Console Server
+Logger.entities.faction=3,Console Server
+Logger.entities.gameobject=3,Console Server
+Logger.entities.pet=3,Console Server
+Logger.entities.player=3,Console Server
+Logger.entities.player.character=3,Console Server
+Logger.entities.player.dump=3,Console Server
+Logger.entities.player.items=3,Console Server
+Logger.entities.player.loading=3,Console Server
+Logger.entities.player.skills=3,Console Server
+Logger.entities.player.talents=3,Console Server
+Logger.entities.transport=3,Console Server
+Logger.entities.unit=3,Console Server
+Logger.entities.unit.ai=3,Console Server
+Logger.entities.vehicle=3,Console Server
+
+Logger.gameevent=3,Console Server
+
+Logger.guild=3,Console Server
+
+Logger.instance.locks=3,Console Server
+
+Logger.lfg=3,Console Server
+
+Logger.loot=3,Console Server
+
+Logger.maps=3,Console Server
+Logger.maps.script=3,Console Server
+
+Logger.misc=3,Console Server
+
+Logger.mmaps=3,Console Server
+Logger.mmaps.tiles=3,Console Server
+
+Logger.movement.flightpath=3,Console Server
+Logger.movement.motionmaster=3,Console Server
+Logger.movement.splinechain=3,Console Server
+
+Logger.network=3,Console Server
+Logger.network.kick=3,Console Server
+Logger.network.opcode=3,Console Server
+Logger.network.soap=3,Console Server
+
+Logger.outdoorpvp=3,Console Server
+
+Logger.phase=3,Console Server
+
+Logger.pool=3,Console Server
+
+Logger.rbac=3,Console Server
+
+Logger.scenes=3,Console Server
+
+Logger.scripts=3,Console Server
+Logger.scripts.ai=3,Console Server
+Logger.scripts.ai.escortai=3,Console Server
+Logger.scripts.ai.followerai=3,Console Server
+Logger.scripts.ai.petai=3,Console Server
+Logger.scripts.ai.sai=3,Console Server
+Logger.scripts.classic.firewalker=3,Console Server
+Logger.scripts.hotswap=3,Console Server
+
+Logger.server=3,Console Server CrashLog
+Logger.server.bnetserver=3,Console Server
+
+Logger.spells=3,Console Server
+Logger.spells.aura.effect=3,Console Server
+Logger.spells.aura.effect.nospell=3,Console Server
+Logger.spells.effect=3,Console Server
+Logger.spells.effect.nospell=3,Console Server
+
+Logger.sql.dev=3,Console Server
+Logger.sql.driver=3,Console Server
+Logger.sql.sql=3,Console Server DB
+Logger.sql.updates=3,Console Server
 
 #
 #    Log.Async.Enable
@@ -5097,15 +5103,6 @@ Load.Locales = 1
 ###################################################################################################
 # DEATH RECAP (deathcam)
 #
-#    Classic.Hardcore
-#        Description: Classic 1.60 Hardcore ruleset realm: death is permanent (no spirit healer, corpse run or resurrection
-#                     brings a character back; only staff with .revive), and the client shows its Hardcore interface.
-#                     Read at server start.
-#        Default:     0 - (Normal realm)
-#                     1 - (Hardcore realm)
-
-Classic.Hardcore = 0
-
 #    Recap.Enable
 #        Description: Record the last seconds around players and let anyone watch a death again
 #                     (".recap <number>", or click [Recap] with the ForeverRecap addon).
@@ -5123,21 +5120,21 @@ Recap.MinLevel = 10
 
 #    Recap.Seconds
 #        Description: How many seconds before the death are replayed (5-60).
-#        Default:     20
+#        Default:     30
 
-Recap.Seconds = 20
+Recap.Seconds = 30
 
 #    Recap.Interval
 #        Description: Milliseconds between two recorded positions (100-1000). Lower is smoother, uses more memory.
-#        Default:     200
+#        Default:     250
 
-Recap.Interval = 200
+Recap.Interval = 250
 
 #    Recap.Range
 #        Description: Units within this many yards of the player are recorded (10-100).
-#        Default:     40
+#        Default:     50
 
-Recap.Range = 40
+Recap.Range = 50
 
 #    Recap.Announce
 #        Description: Who sees the "[Recap #n] ... was slain by ..." line.
@@ -5407,6 +5404,21 @@ Classic.ScourgeInvasion = 0
 
 Classic.ScourgeInvasion.ShardDamageRate = 1.0
 
+#
+#    Forever.DayCycle.Speed
+#        Description: How fast the sky runs from day to night for the whole realm. The time of day shown is worked out from
+#                     the realm's clock, so every player sees the same sky, also after a restart. Only the sky changes:
+#                     events, resets, respawns and scripts keep the realm's own time. Players can also keep their own
+#                     character at noon or midnight with .time day / .time night (.time auto goes back to this).
+#                     Read at server start (a restart is needed after a change).
+#        Default:     1  - (The realm's own clock: a day takes 24 hours)
+#                     2  - (Twice as fast: a day takes 12 hours)
+#                     3  - (Three times as fast: a day takes 8 hours)
+#                     ...
+#                     24 - (A day takes an hour)
+
+Forever.DayCycle.Speed = 1
+
 #    Classic.Shop.Enabled
 #        Description: In-game Store: shop points, products from world.shop_* (.shop reload), the Gold Market, character
 #                     services, realm transfers and the character screen boost. 0 answers like the official server
@@ -5463,18 +5475,3 @@ Discord.Channel.Enable = 0
 #        Default:     "Discord"
 
 Discord.Channel.Name = "Discord"
-
-#
-#    Forever.DayCycle.Speed
-#        Description: How fast the sky runs from day to night for the whole realm. The time of day shown is worked out from
-#                     the realm's clock, so every player sees the same sky, also after a restart. Only the sky changes:
-#                     events, resets, respawns and scripts keep the realm's own time. Players can also keep their own
-#                     character at noon or midnight with .time day / .time night (.time auto goes back to this).
-#                     Read at server start (a restart is needed after a change).
-#        Default:     1  - (The realm's own clock: a day takes 24 hours)
-#                     2  - (Twice as fast: a day takes 12 hours)
-#                     3  - (Three times as fast: a day takes 8 hours)
-#                     ...
-#                     24 - (A day takes an hour)
-
-Forever.DayCycle.Speed = 1
