@@ -5,14 +5,14 @@
 </div>
 
 
-## This Branch (Forever)
+## This Fork (Forever)
 
-> **This is not an official TrinityCore Branch!** </br>
-> This is a Community run Fork. It is not made, supported or endorsed by the TrinityCore Team. </br>
-> It is up to them whether they Support this Version of WoW or if any changes made here are taken Upstream.
+> **This is not an Official TrinityCore Project!** </br>
+> This is a Community Fork. It is not made, supported or endorsed by the TrinityCore Team. </br>
+> It is up to them whether they Support this Version of WoW or if any Changes made here are taken Upstream.
 
-> This Branch runs TrinityCore against the **WoW Forever Client**. </br>
-> It uses a Vanilla World (From VMaNGOS) together with the Zephras Isle Content.
+> This Branch runs TrinityCore against the **WoW: Forever Client**. </br>
+> It uses a Vanilla World (From VMaNGOS) together with the new Forever Content.
 
 
 ## Introduction
