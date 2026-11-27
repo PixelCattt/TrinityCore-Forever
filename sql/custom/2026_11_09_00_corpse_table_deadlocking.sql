@@ -196,7 +196,7 @@ WHERE TABLE_SCHEMA = 'characters'
 --
 -- 4. ADJUST MYSQL CONFIGURATION
 -- ------------------------------
--- See: sql/custom/mysql_deadlock_prevention.cnf
+-- See: sql/custom/2026_11_09_mysql_deadlock_prevention.cnf
 -- Key settings:
 -- - innodb_lock_wait_timeout = 120
 -- - transaction-isolation = READ-COMMITTED

@@ -234,7 +234,7 @@ Write-Host "========================================" -ForegroundColor Cyan
 Write-Host ""
 Write-Host "Next Steps:" -ForegroundColor Yellow
 Write-Host "1. Apply table optimization:" -ForegroundColor White
-Write-Host "   mysql -u root -p characters < sql/custom/corpse_table_deadlock_optimization.sql" -ForegroundColor Gray
+Write-Host "   mysql -u root -p characters < sql/custom/2026_11_09_00_corpse_table_deadlocking.sql" -ForegroundColor Gray
 Write-Host ""
 Write-Host "2. Test with 100+ bot deaths and monitor deadlocks:" -ForegroundColor White
 Write-Host "   mysql -u root -p -e 'SHOW ENGINE INNODB STATUS\G'" -ForegroundColor Gray
