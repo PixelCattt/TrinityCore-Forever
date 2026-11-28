@@ -34,6 +34,8 @@ EndScriptData */
 #include "SpellInfo.h"
 #include "SpellMgr.h"
 #include "WorldSession.h"
+#include <unordered_map>
+#include <unordered_set>
 
 using namespace Trinity::ChatCommands;
 class learn_commandscript : public CommandScript
@@ -295,38 +297,32 @@ public:
     {
         Player* player = handler->GetPlayer();
 
-        sLanguageMgr->ForEachLanguage([player](uint32 /*lang*/, LanguageDesc const& languageDesc)
+        // GM command: set language skills directly instead of learning language spells. Learning the spell would also
+        // add the fake 1/300 SkillTier rows on this fork; Player::LearnDefaultSkill uses this same 300/300 path for
+        // languages. LanguageMgr can have several descriptors for one language id (Common has 668 and obsolete aliases
+        // 813..817), so keep the descriptor with the lowest spell id to avoid picking an obsolete alias at random.
+        std::unordered_map<uint32, LanguageDesc> languageSkills;
+        sLanguageMgr->ForEachLanguage([&languageSkills](uint32 languageId, LanguageDesc const& languageDesc)
         {
-            if (!languageDesc.SpellId)
+            if (!languageDesc.SkillId)
                 return true;
 
-            // Classic 1.60: LanguageMgr has one descriptor per spell that teaches a language. Common also has obsolete
-            // aliases 813..817 under skills 137..141, and the opposing faction rows carry Availability 0 but still match
-            // that faction's race mask. Neither is a language the character can actually speak; learning them opens the
-            // fake 1/300 language lines again through Player::AddSpell.
-            if (languageDesc.SkillId)
-            {
-                bool availableToPlayer = false;
-                for (SkillRaceClassInfoEntry const* info : sDB2Manager.GetSkillRaceClassInfo(languageDesc.SkillId))
-                {
-                    if (info->Availability == 0)
-                        continue;
-                    if (!info->RaceMask.IsEmpty() && !info->RaceMask.HasRace(player->GetRace()))
-                        continue;
-                    if (info->ClassMask && !(info->ClassMask & (1 << (player->GetClass() - 1))))
-                        continue;
+            auto itr = languageSkills.find(languageId);
+            if (itr == languageSkills.end())
+                languageSkills.emplace(languageId, languageDesc);
+            else if (languageDesc.SpellId < itr->second.SpellId)
+                itr->second = languageDesc;
 
-                    availableToPlayer = true;
-                    break;
-                }
-
-                if (!availableToPlayer)
-                    return true;
-            }
-
-            player->LearnSpell(languageDesc.SpellId, false);
             return true;
         });
+
+        std::unordered_set<uint32> updatedSkills;
+        for (auto const& languageSkill : languageSkills)
+        {
+            uint32 skillId = languageSkill.second.SkillId;
+            if (updatedSkills.insert(skillId).second)
+                player->SetSkill(skillId, 0, 300, 300);
+        }
 
         handler->SendSysMessage(LANG_COMMAND_LEARN_ALL_LANG);
         return true;
