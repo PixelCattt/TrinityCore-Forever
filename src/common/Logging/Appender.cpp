@@ -69,8 +69,9 @@ void Appender::write(LogMessage* message)
         {
             std::string_view levelStr = getLogLevelString(message->level);
             message->prefix.append(levelStr);
-            if (levelStr.length() < 5)
-                message->prefix.append(5 - levelStr.length(), ' ');
+
+            if (levelStr.length() < 6)
+                message->prefix.append(6 - levelStr.length(), ' ');
         }
 
         if (flags & APPENDER_FLAGS_PREFIX_LOGFILTERTYPE)
