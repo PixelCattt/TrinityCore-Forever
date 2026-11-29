@@ -1975,14 +1975,24 @@ private:
             SetWs(zone.WsInvaded, GetWs(zone.WsRemaining) > 0 ? 1 : 0);
     }
 
+    static bool IsValidEvent(uint16 eventId)
+    {
+        auto const& events = sGameEventMgr->GetEventMap();
+        return eventId < events.size() && events[eventId].isValid();
+    }
+
     static void StartEventIfInactive(uint16 eventId)
     {
+        if (!IsValidEvent(eventId))
+            return;
         if (!sGameEventMgr->IsActiveEvent(eventId))
             sGameEventMgr->StartEvent(eventId, true);
     }
 
     static void StopEventIfActive(uint16 eventId)
     {
+        if (!IsValidEvent(eventId))
+            return;
         if (sGameEventMgr->IsActiveEvent(eventId))
             sGameEventMgr->StopEvent(eventId, true);
     }

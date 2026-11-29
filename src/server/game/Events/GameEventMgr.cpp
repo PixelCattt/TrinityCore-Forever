@@ -135,6 +135,12 @@ void GameEventMgr::StartInternalEvent(uint16 event_id)
 
 bool GameEventMgr::StartEvent(uint16 event_id, bool overwrite)
 {
+    if (event_id >= mGameEvent.size() || !mGameEvent[event_id].isValid())
+    {
+        TC_LOG_ERROR("gameevent", "GameEventMgr::StartEvent attempted to start invalid event {}.", event_id);
+        return false;
+    }
+
     GameEventData &data = mGameEvent[event_id];
     if (data.state == GAMEEVENT_NORMAL || data.state == GAMEEVENT_INTERNAL)
     {
@@ -175,6 +181,12 @@ bool GameEventMgr::StartEvent(uint16 event_id, bool overwrite)
 
 void GameEventMgr::StopEvent(uint16 event_id, bool overwrite)
 {
+    if (event_id >= mGameEvent.size() || !mGameEvent[event_id].isValid())
+    {
+        TC_LOG_ERROR("gameevent", "GameEventMgr::StopEvent attempted to stop invalid event {}.", event_id);
+        return;
+    }
+
     GameEventData &data = mGameEvent[event_id];
     bool serverwide_evt = data.state != GAMEEVENT_NORMAL && data.state != GAMEEVENT_INTERNAL;
 
@@ -1658,14 +1670,16 @@ public:
     {
         for (auto const& p : creatureMap)
             if (p.second->IsInWorld() && p.second->IsAIEnabled())
-                p.second->AI()->OnGameEvent(_activate, _eventId);
+                if (CreatureAI* ai = p.second->AI())
+                    ai->OnGameEvent(_activate, _eventId);
     }
 
     void Visit(std::unordered_map<ObjectGuid, GameObject*>& gameObjectMap)
     {
         for (auto const& p : gameObjectMap)
             if (p.second->IsInWorld())
-                p.second->AI()->OnGameEvent(_activate, _eventId);
+                if (GameObjectAI* ai = p.second->AI())
+                    ai->OnGameEvent(_activate, _eventId);
     }
 
     template<class T>
