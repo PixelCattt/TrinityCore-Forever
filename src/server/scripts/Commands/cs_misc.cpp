@@ -1717,7 +1717,9 @@ public:
         // the max level of the new profession.
         uint16 max = maxSkillArg.value_or(targetHasSkill ? target->GetPureMaxSkillValue(skillId) : level);
 
-        if (level == 0 || level > max)
+        // A level of 0 deactivates/removes the skill line. Its max must still be positive,
+        // both when supplied explicitly and when inherited from an existing skill.
+        if (max == 0 || level > max)
             return false;
 
         // If the player has the skill, we get the current skill step. If they don't have the skill, we
