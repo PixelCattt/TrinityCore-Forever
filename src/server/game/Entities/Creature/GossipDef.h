@@ -332,6 +332,7 @@ class TC_GAME_API PlayerMenu
 
         void SendGossipMenu(uint32 titleTextId, ObjectGuid objectGUID);
         void SendCloseGossip();
+        void ResumeInteractionMovement(ObjectGuid sourceGuid);
         void SendPointOfInterest(uint32 poiId) const;
 
         /*********************************************************/
