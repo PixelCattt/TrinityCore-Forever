@@ -1806,20 +1806,35 @@ void AuraEffect::HandleModStealth(AuraApplication const* aurApp, uint8 mode, boo
     Unit* target = aurApp->GetTarget();
     StealthType type = StealthType(GetMiscValue());
 
+    // A negative amount is a stealth penalty (Touch of Zanzil -50, Spotted -100): it lowers the stealth of a unit that
+    // stealths, it does not stealth the unit. Only a positive amount sets the stealth flag, the creeping walk and the
+    // stealth vision, and drops what stealth drops.
+    bool const stealths = GetAmountAsInt() > 0;
+    auto hasStealthingAura = [target, type]()
+    {
+        for (AuraEffect const* aurEff : target->GetAuraEffectsByType(SPELL_AURA_MOD_STEALTH))
+            if (aurEff->GetMiscValue() == int32(type) && aurEff->GetAmountAsInt() > 0)
+                return true;
+        return false;
+    };
+
     if (apply)
     {
-        target->m_stealth.AddFlag(type);
         target->m_stealth.AddValue(type, GetAmountAsInt());
 
-        target->SetVisFlag(UNIT_VIS_FLAGS_STEALTHED);
-        if (Player * playerTarget = target->ToPlayer())
-            playerTarget->AddAuraVision(PLAYER_FIELD_BYTE2_STEALTH);
+        if (stealths)
+        {
+            target->m_stealth.AddFlag(type);
+            target->SetVisFlag(UNIT_VIS_FLAGS_STEALTHED);
+            if (Player * playerTarget = target->ToPlayer())
+                playerTarget->AddAuraVision(PLAYER_FIELD_BYTE2_STEALTH);
+        }
     }
     else
     {
         target->m_stealth.AddValue(type, -GetAmountAsInt());
 
-        if (!target->HasAuraTypeWithMiscvalue(SPELL_AURA_MOD_STEALTH, type))
+        if (!hasStealthingAura())
             target->m_stealth.DelFlag(type);
 
         if (!target->m_stealth.GetFlags())
@@ -1831,7 +1846,7 @@ void AuraEffect::HandleModStealth(AuraApplication const* aurApp, uint8 mode, boo
     }
 
     // call functions which may have additional effects after changing state of unit
-    if (apply && (mode & AURA_EFFECT_HANDLE_REAL))
+    if (apply && stealths && (mode & AURA_EFFECT_HANDLE_REAL))
     {
         // drop flag at stealth in bg
         target->RemoveAurasWithInterruptFlags(SpellAuraInterruptFlags::StealthOrInvis);

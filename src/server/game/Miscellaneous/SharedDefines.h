@@ -5949,6 +5949,7 @@ enum SkillType
     SKILL_MECHANOSTRIDER_PILOTING                   = 553,
     SKILL_UNDEAD_HORSEMANSHIP                       = 554,
     SKILL_LOCKPICKING                               = 633, // Classic 1.60: rogue skill line, gone from retail
+    SKILL_POISONS                                   = 40,  // Classic 1.60: rogue skill line, gone from retail
     SKILL_PET_BAT                                   = 653,
     SKILL_PET_HYENA                                 = 654,
     SKILL_PET_BIRD_OF_PREY                          = 655,
@@ -6265,7 +6266,8 @@ enum SkillType
     SKILL_PET_EXOTIC_WHIPTAIL                       = 2961,
     SKILL_DYE_CRAFTING                              = 2984,
     SKILL_LANG_HARANI                               = 2987,
-    SKILL_HUNGRY_TORTOLLAN                          = 3004
+    SKILL_HUNGRY_TORTOLLAN                          = 3004,
+    SKILL_FERAL_COMBAT_CLASSIC                      = 3014  // Classic 1.60: druid cat/bear weapon skill (passive 1306742)
 };
 
 constexpr SkillType SkillByLockType(LockType locktype)

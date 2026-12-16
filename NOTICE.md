@@ -101,9 +101,26 @@ redistributing. Source files of the module do not carry per-file headers; this n
 - Weapon chance-on-hit rates in `sql/custom/world/2026_11_06_41_world_classic_weapon_proc_every_hit.sql` and
   `2026_11_16_80_world_forever_item_proc_ppm_measured.sql` and `2026_12_12_80_world_forever_raid_weapon_proc_rates.sql`: from [wowsims/forever](https://github.com/wowsims/forever)
   (`tools/database/overrides/weapon_procs.go`), MIT licence, copyright the wowsims contributors. Only the rates were taken.
+- ForeverBots Remote, created by Tempritscher (OxideGer): the server part of the ForeverBots Panel's inventory, gear, professions,
+  camp, supply and Prepare for Adventure pages (`src/modules/PlayerbotV2/Session/AddonRemote*`, `Session/RemoteCamp.*`,
+  `Session/RemotePrep.*`, `Session/RemoteSupply.*`, `Api/Remote*`, `src/server/game/Spells/ClassicCampPlacements.h`, the
+  `tests/game/ClassicRemote*` tests and `src/modules/PlayerbotV2/REMOTE.md`). Contributed with permission and taken as given, with
+  Oxide as the commits' author; licensed GPL-2.0-or-later like the rest of the module.
+- TortoiseBotsForeverManager v1.0.4 by Sagiroth (`src/modules/PlayerbotV2/Addon/TortoiseBotsForeverManager`), MIT, taken as
+  given; its LICENSE and NOTICE are in the folder.
+- Raid boss loot in `sql/custom/world/2026_12_14_86_world_forever_raid_loot_wowsims_bosses.sql` and `2026_12_14_88_world_forever_raid_loot_wowsims_hyjal_1216.sql`: which boss drops which item, from
+  [wowsims/forever](https://github.com/wowsims/forever) (`tools/database/overrides/raid_boss_drops.go`), MIT licence, copyright the
+  wowsims contributors. Only the boss and item ids were taken.
+- Raid item levels and stat lines of build 71427 in `sql/custom/hotfixes/2026_12_13_84_hotfixes_forever_raid_items_71427_ilvl.sql`: from
+  [wowsims/forever](https://github.com/wowsims/forever) (`assets/database/db.json`), MIT licence, copyright the wowsims contributors.
 - Forever Combat Nameplates (`src/modules/PlayerbotV2/Addon/ForeverCombatNameplates` and the combat nameplate filter in `Player.cpp`,
   `ChatHandler.cpp`, `WorldSession.cpp` and `ViewerDependentValues.h`): contributed with permission to use it as this project's own
   work, so it is part of our own code and licensed GPL-2.0-or-later.
+- LazyKey module (`src/modules/LazyKey`, the one-button rotation `.lazy`): the rules (`LazyKeyRules.h`, `LazyLockRules.h`) and
+  their glue (`LazyKeyPress.cpp`, `LazyLockPress.cpp`) are Karrz's lazy keys, moved from Playerbot V2, where Karrz wrote them; none
+  of it comes from agatho's PlayerbotV2. The game actions (`LazyKeyGame.cpp`: cast, swing, pet attack, trinkets, spec, power) were
+  written new from a behaviour spec, modelled on core's own client handlers, in place of the Playerbot API calls, so the module
+  holds no agatho code. Licensed GPL-2.0-or-later.
 - The Hallow's End link for the Southshore Stink Bomb Counter in `sql/custom/world/2026_11_16_97_*.sql` and the Pledge of Adoration
   cards in `2026_11_19_98_*.sql` were checked against
   [cmangos classic-db](https://github.com/cmangos/classic-db) (GPL-2.0).

@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="dark">
+<title>WoW Forever</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/panel.css">
+<script src="/i18n.js" defer></script>
+<script src="/panel.js" defer></script>
+</head>
+<body>
+<div class="backdrop" aria-hidden="true"></div>
+<canvas id="portal" class="portal" aria-hidden="true"></canvas>
+
+<header class="top">
+  <div class="brand">
+    <img src="/favicon.svg" alt="" class="brand-mark" width="40" height="40">
+    <div>
+      <div class="brand-name" id="realmName">WoW Forever</div>
+      <div class="brand-sub" data-i18n="tagline">Create your free game account</div>
+    </div>
+  </div>
+  <div class="top-right">
+    <div class="status" id="status" data-state="unknown">
+      <span class="lamp" aria-hidden="true"></span>
+      <span id="statusText" data-i18n="status_unknown">...</span>
+    </div>
+    <label class="lang">
+      <span class="sr-only" data-i18n="language">Language</span>
+      <select id="langSelect"></select>
+    </label>
+  </div>
+</header>
+
+<div class="crest" aria-hidden="false">
+  <svg class="crest-art" viewBox="0 0 600 330" role="img" aria-labelledby="crestTitle">
+    <title id="crestTitle">ForeverCore</title>
+    <defs>
+      <linearGradient id="cBronze" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#f3d9a0"/><stop offset="0.45" stop-color="#b8874a"/><stop offset="1" stop-color="#5e3d1c"/>
+      </linearGradient>
+      <radialGradient id="cCore" cx="0.5" cy="0.42" r="0.6">
+        <stop offset="0" stop-color="#7fe0ff"/><stop offset="0.55" stop-color="#1f86c4"/><stop offset="1" stop-color="#08304f"/>
+      </radialGradient>
+      <linearGradient id="cText" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#fffaf0"/><stop offset="0.55" stop-color="#f0dcb4"/><stop offset="1" stop-color="#a97f45"/>
+      </linearGradient>
+      <filter id="cGlow" x="-20%" y="-20%" width="140%" height="140%">
+        <feGaussianBlur stdDeviation="6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+      </filter>
+    </defs>
+    <g transform="translate(300 160)">
+      <g fill="url(#cBronze)" stroke="#3a2410" stroke-width="2">
+        <path d="M0 -150 L22 -118 L-22 -118 Z"/><path d="M0 150 L22 118 L-22 118 Z"/>
+        <path d="M-150 0 L-118 22 L-118 -22 Z"/><path d="M150 0 L118 22 L118 -22 Z"/>
+        <path d="M-106 -106 L-74 -96 L-96 -74 Z"/><path d="M106 -106 L74 -96 L96 -74 Z"/>
+        <path d="M-106 106 L-74 96 L-96 74 Z"/><path d="M106 106 L74 96 L96 74 Z"/>
+        <circle r="124"/>
+      </g>
+      <circle r="104" fill="none" stroke="#3a2410" stroke-width="2"/>
+      <circle r="112" fill="none" stroke="#3a2410" stroke-width="10" stroke-dasharray="3 14" opacity="0.7"/>
+      <circle r="98" fill="url(#cCore)" stroke="#f3d9a0" stroke-width="3"/>
+      <circle r="98" fill="none" stroke="#bff3ff" stroke-width="1" opacity="0.35" stroke-dasharray="40 9 4 9"/>
+    </g>
+    <g font-family="Georgia, 'Times New Roman', serif" font-weight="700" text-anchor="middle" fill="url(#cText)" stroke="#3a2410" stroke-width="2.5" paint-order="stroke" filter="url(#cGlow)">
+      <text x="300" y="178" font-size="86" letter-spacing="4">FOREVER</text>
+      <text x="300" y="232" font-size="40" letter-spacing="18">CORE</text>
+    </g>
+    <path d="M200 252 Q300 232 400 252 M240 262 Q300 250 360 262" fill="none" stroke="#f0dcb4" stroke-width="3" stroke-linecap="round"/>
+  </svg>
+</div>
+
+<main class="layout">
+  <div class="column">
+  <nav class="tabs" id="tabs" hidden role="tablist">
+    <button type="button" class="tab" role="tab" data-view="register" data-i18n="tab_register">Create account</button>
+    <button type="button" class="tab" role="tab" data-view="password" id="tabPassword" hidden data-i18n="tab_password">Change password</button>
+    <button type="button" class="tab" role="tab" data-view="recover" id="tabRecover" hidden data-i18n="tab_recover">Forgot password</button>
+  </nav>
+
+  <section class="card form-card" id="formCard" aria-labelledby="formTitle">
+    <h1 id="formTitle" data-i18n="form_title">Create account</h1>
+
+    <div class="notice notice-warn" id="closedNotice" hidden data-i18n="closed">Sign-ups are closed at the moment.</div>
+
+    <form id="form" novalidate autocomplete="off">
+      <div class="field">
+        <label for="name" data-i18n="name_label">Account name</label>
+        <div class="input-wrap">
+          <input id="name" name="name" type="text" inputmode="latin" autocapitalize="off" autocorrect="off" spellcheck="false" required>
+          <span class="badge" id="nameBadge" hidden></span>
+        </div>
+        <div class="hint" id="nameHint"></div>
+      </div>
+
+      <div class="field">
+        <label for="password" data-i18n="pw_label">Password</label>
+        <div class="input-wrap">
+          <input id="password" name="password" type="password" autocomplete="new-password" required>
+          <button type="button" class="ghost" id="togglePw" data-i18n="pw_show">Show</button>
+        </div>
+        <div class="meter" aria-hidden="true"><span id="meterBar"></span></div>
+        <div class="hint" id="pwHint"></div>
+      </div>
+
+      <div class="field">
+        <label for="password2" data-i18n="pw2_label">Repeat password</label>
+        <input id="password2" name="password2" type="password" autocomplete="new-password" required>
+      </div>
+
+      <div class="field" id="inviteField" hidden>
+        <label for="invite" data-i18n="invite_label">Invite code</label>
+        <input id="invite" name="invite" type="text" autocapitalize="off" spellcheck="false">
+        <div class="hint" data-i18n="invite_hint">You got it from the server owner.</div>
+      </div>
+
+      <!-- people never see this field; robots that fill every field are refused -->
+      <div class="trap" aria-hidden="true">
+        <label for="website">Website</label>
+        <input id="website" name="website" type="text" tabindex="-1" autocomplete="off">
+      </div>
+
+      <div class="error" id="formError" role="alert" hidden></div>
+
+      <button type="submit" class="primary" id="submit">
+        <span class="spinner" aria-hidden="true"></span>
+        <span id="submitText" data-i18n="submit">Create account</span>
+      </button>
+
+      <p class="fine" data-i18n="pow_note">No captcha: your browser solves a small puzzle instead.</p>
+      <p class="fine warn" id="httpNote" hidden data-i18n="http_note">This page is not encrypted (http). Use a password you use nowhere else.</p>
+    </form>
+  </section>
+
+  <section class="card success-card" id="successCard" hidden aria-live="polite">
+    <div class="success-icon" aria-hidden="true">&#10003;</div>
+    <h1 data-i18n="success_title">Welcome aboard!</h1>
+    <p id="successText"></p>
+    <div class="login-box">
+      <div class="login-label" data-i18n="login_as">Log in with</div>
+      <div class="login-name" id="loginName"></div>
+      <div class="hint" data-i18n="login_note">and your password, at the game's login screen.</div>
+    </div>
+    <div class="recovery-box" id="recoveryBox" hidden>
+      <div class="recovery-title" data-i18n="rec_box_title">Your recovery code</div>
+      <div class="code-row">
+        <code id="recoveryCode"></code>
+        <button type="button" class="ghost" id="copyRecovery" data-i18n="copy">Copy</button>
+      </div>
+      <p class="fine" data-i18n="rec_box_text">Write it down. It is shown only now.</p>
+    </div>
+    <button type="button" class="ghost wide" id="another" data-i18n="another">Create another account</button>
+  </section>
+
+  <section class="card form-card" id="pwCard" hidden aria-labelledby="pwTitle">
+    <h1 id="pwTitle" data-i18n="pwc_title">Change password</h1>
+
+    <form id="pwForm" novalidate autocomplete="off">
+      <div class="field">
+        <label for="pwLogin" data-i18n="login_label">Account</label>
+        <input id="pwLogin" name="login" type="text" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" required>
+        <div class="hint" id="pwLoginHint"></div>
+      </div>
+
+      <div class="field" id="pwOldField">
+        <label for="pwOld" data-i18n="old_label">Current password</label>
+        <input id="pwOld" name="old" type="password" autocomplete="current-password">
+      </div>
+
+      <div class="field" id="pwCodeField" hidden>
+        <label for="pwCode" data-i18n="code_label">Recovery code</label>
+        <input id="pwCode" name="code" type="text" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="XXXXX-XXXXX-XXXXX-XXXXX">
+        <div class="hint" data-i18n="code_hint">You got it at sign-up or at your last password change.</div>
+      </div>
+
+      <div class="field">
+        <label for="pwNew" data-i18n="new_label">New password</label>
+        <div class="input-wrap">
+          <input id="pwNew" name="password" type="password" autocomplete="new-password" required>
+          <button type="button" class="ghost" id="togglePwNew" data-i18n="pw_show">Show</button>
+        </div>
+        <div class="meter" aria-hidden="true"><span id="pwMeterBar"></span></div>
+        <div class="hint" id="pwNewHint"></div>
+      </div>
+
+      <div class="field">
+        <label for="pwNew2" data-i18n="new2_label">Repeat new password</label>
+        <input id="pwNew2" name="password2" type="password" autocomplete="new-password" required>
+      </div>
+
+      <div class="trap" aria-hidden="true">
+        <label for="pwWebsite">Website</label>
+        <input id="pwWebsite" name="website" type="text" tabindex="-1" autocomplete="off">
+      </div>
+
+      <div class="error" id="pwError" role="alert" hidden></div>
+
+      <button type="submit" class="primary" id="pwSubmit">
+        <span class="spinner" aria-hidden="true"></span>
+        <span id="pwSubmitText" data-i18n="pwc_submit">Change password</span>
+      </button>
+
+      <p class="fine" id="pwIngame" data-i18n="pwc_ingame">In the game: .bnetaccount password</p>
+      <p class="fine warn" id="pwHttpNote" hidden data-i18n="http_note">This page is not encrypted (http).</p>
+    </form>
+  </section>
+
+  <section class="card success-card" id="pwDoneCard" hidden aria-live="polite">
+    <div class="success-icon" aria-hidden="true">&#10003;</div>
+    <h1 data-i18n="pwc_done_title">Password changed</h1>
+    <p id="pwDoneText"></p>
+    <div class="recovery-box" id="pwRecoveryBox" hidden>
+      <div class="recovery-title" data-i18n="rec_box_title">Your recovery code</div>
+      <div class="code-row">
+        <code id="pwRecoveryCode"></code>
+        <button type="button" class="ghost" id="copyPwRecovery" data-i18n="copy">Copy</button>
+      </div>
+      <p class="fine" data-i18n="rec_box_text">Write it down. It is shown only now.</p>
+    </div>
+    <button type="button" class="ghost wide" id="pwDone" data-i18n="done">Done</button>
+  </section>
+  </div>
+
+  <aside class="card steps-card" aria-labelledby="stepsTitle">
+    <h2 id="stepsTitle" data-i18n="steps_title">How to play</h2>
+    <ol class="steps">
+      <li id="stepLauncher">
+        <div class="step-title" data-i18n="step1_title">Get the launcher</div>
+        <p data-i18n="step1_text">Download the WoW Forever launcher and start it once.</p>
+        <a class="button" id="launcherLink" href="#" rel="noopener noreferrer" data-i18n="step1_btn">Download launcher</a>
+      </li>
+      <li>
+        <div class="step-title" data-i18n="step2_title">Join the server</div>
+        <div id="joinReady" hidden>
+          <p data-i18n="step2_text">Run the join script: it opens the launcher, enters the join code and presses Join.</p>
+          <a class="button" id="joinScript" href="#" download="WoWForever-Join.cmd" data-i18n="step2_btn">Download join script</a>
+          <p class="fine" data-i18n="step2_manual">Or by hand: Multiplayer, Join a friend, paste this code:</p>
+          <div class="code-row">
+            <code id="joinCode"></code>
+            <button type="button" class="ghost" id="copyCode" data-i18n="copy">Copy</button>
+          </div>
+          <p class="fine" data-i18n="step2_trust">Windows asks once whether to trust the server's certificate: answer Yes.</p>
+        </div>
+        <p id="joinLater" hidden data-i18n="join_after">The join code appears here once your account is created.</p>
+        <p id="joinNone" hidden data-i18n="no_join">Ask the server owner for the join code or the address.</p>
+      </li>
+      <li>
+        <div class="step-title" data-i18n="step3_title">Play</div>
+        <p data-i18n="step3_text">Pick the server in the launcher, press PLAY and log in with your new account.</p>
+      </li>
+    </ol>
+    <a class="discord" id="discordLink" href="#" hidden rel="noopener noreferrer" data-i18n="discord">Join our Discord</a>
+  </aside>
+</main>
+
+<footer class="foot">
+  <div class="stats">
+    <span><span data-i18n="players_online">Players online</span> <b id="players">-</b></span>
+    <span><span data-i18n="accounts">Accounts</span> <b id="accounts">-</b></span>
+    <span><span data-i18n="uptime">Uptime</span> <b id="uptime">-</b></span>
+  </div>
+  <p class="fine" data-i18n="footer">Runs on the game server itself. Your password is never stored, only a secure SRP6 verifier.</p>
+</footer>
+</body>
+</html>

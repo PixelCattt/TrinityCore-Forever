@@ -39,6 +39,12 @@
 #include "SpellScript.h"
 #include "Unit.h"
 #include "classic_dungeon_encounter_tracker.h"
+#include "Containers.h"
+#include "ObjectAccessor.h"
+#include "Player.h"
+#include "ScriptedCreature.h"
+#include "Spell.h"
+#include "SpellInfo.h"
 
 namespace
 {
@@ -101,6 +107,7 @@ constexpr ClassicDungeonBossEntry ClassicBarrowDeepsBossEntries[] =
     { CBD_CHILLHOWL, 259867 },
     { CBD_ELDER_TANGLECLAW, 259904 },
     { CBD_KHALITH, 259902 },
+    { CBD_KHALITH, 271308 },                // Broodweaver Arrax (world 2026_12_14_81): both must die
     { CBD_WELL_OF_SORROW, 259866 },
     { CBD_AMETHRAX, 259907 },
     { CBD_DELLYNAR, 8387025 },
@@ -302,10 +309,255 @@ class classic_aura_ancient_of_decay_putrefaction_channel : public AuraScript
     }
 };
 
+// Chillhowl (259867), Stalagmite Upheaval. Client spell data (71346): 1302987 is a dummy on the enemies around him, and its
+// tooltip says it "summons a stalagmite at an enemy's location, inflicting Frost damage to that enemy and all enemies within
+// 5 yds". The 5 yd damage is 1305105 (area enemy around a destination, 5 yd) and 1310274 is the short dummy aura that marks the
+// player first. So this script picks one player, marks them, and when the mark runs out the stalagmite lands where they stand
+// then (players who move off the spot dodge it). Live combat logs (EG Link, CC BY 4.0) show about 23 casts per pull; the
+// timer is in world SQL 2026_12_14_84 (INFERRED from that count).
+class classic_spell_chillhowl_stalagmite_upheaval : public SpellScript
+{
+    static constexpr uint32 SPELL_STALAGMITE_UPHEAVAL_MARK = 1310274;
+
+    bool Validate(SpellInfo const* /*spellInfo*/) override
+    {
+        return ValidateSpellInfo({ SPELL_STALAGMITE_UPHEAVAL_MARK });
+    }
+
+    void PickOnePlayer(std::list<WorldObject*>& targets)
+    {
+        targets.remove_if([](WorldObject* target) { return !target->IsPlayer(); });
+        if (targets.size() > 1)
+            Trinity::Containers::RandomResize(targets, 1);
+    }
+
+    void HandleDummy(SpellEffIndex /*effIndex*/)
+    {
+        if (Unit* target = GetHitUnit())
+            GetCaster()->CastSpell(target, SPELL_STALAGMITE_UPHEAVAL_MARK, true);
+    }
+
+    void Register() override
+    {
+        OnObjectAreaTargetSelect += SpellObjectAreaTargetSelectFn(classic_spell_chillhowl_stalagmite_upheaval::PickOnePlayer, EFFECT_0, TARGET_UNIT_SRC_AREA_ENEMY);
+        OnEffectHitTarget += SpellEffectFn(classic_spell_chillhowl_stalagmite_upheaval::HandleDummy, EFFECT_0, SPELL_EFFECT_DUMMY);
+    }
+};
+
+class classic_aura_chillhowl_stalagmite_upheaval_mark : public AuraScript
+{
+    static constexpr uint32 SPELL_STALAGMITE_UPHEAVAL_DAMAGE = 1305105;
+
+    bool Validate(SpellInfo const* /*spellInfo*/) override
+    {
+        return ValidateSpellInfo({ SPELL_STALAGMITE_UPHEAVAL_DAMAGE });
+    }
+
+    void HandleRemove(AuraEffect const* /*aurEff*/, AuraEffectHandleModes /*mode*/)
+    {
+        if (GetTargetApplication()->GetRemoveMode() != AURA_REMOVE_BY_EXPIRE)
+            return;
+
+        Unit* caster = GetCaster();
+        if (!caster || !caster->IsAlive())
+            return;
+
+        Position const spot = GetTarget()->GetPosition();
+        caster->CastSpell(spot, SPELL_STALAGMITE_UPHEAVAL_DAMAGE, CastSpellExtraArgs(true));
+    }
+
+    void Register() override
+    {
+        AfterEffectRemove += AuraEffectRemoveFn(classic_aura_chillhowl_stalagmite_upheaval_mark::HandleRemove, EFFECT_0, SPELL_AURA_DUMMY, AURA_EFFECT_HANDLE_REAL);
+    }
+};
+
+// Khalith the Dreadspinner (259902), with Broodweaver Arrax (271308, SmartAI). From DBM-Raids-Forever (DBM-Vanilla, facts only)
+// and the client spell data: Khalith does no damage himself. 1.2-2.4 s into the pull he casts Fixate (1308207: 1.0 s cast, then
+// a 20 s channel on a random player that he may move during; its aura fixes his threat on that player). If he reaches the
+// player he stops the channel and casts Coiled Gallows (1308194, 4.0 s) on them; a player who gets away interrupts it. After a
+// full channel, a Gallows or an escape he fixates again (channel start to the next: 21.0-21.9 s). Gallows makes the player cast
+// 1292098 on themselves: pacified, no actions, 25 damage a second, and a linked web (264331) the raid kills to free them
+// (the web's death casts 1292326, which removes 1292098). The spell's vehicle ride (1292100) has no vehicle data, so the
+// "immobilized" part of its tooltip is done here as a root. Arrax tells Khalith when it is pulled (data 1) and when it dies
+// (data 2: Enrage 1303979, guides). The webs are cleared from every player on a wipe or a kill.
+struct classic_boss_khalith_dreadspinner : public ScriptedAI
+{
+    enum
+    {
+        NPC_BROODWEAVER_ARRAX = 271308,
+        SPELL_FIXATE          = 1308207,
+        SPELL_COILED_GALLOWS  = 1308194,
+        SPELL_GALLOWS_WEB     = 1292098,
+        SPELL_KHALITH_ENRAGE  = 1303979,
+        EVENT_FIXATE          = 1,
+        EVENT_CHECK_REACH     = 2,
+        DATA_BOND_PULLED      = 1,
+        DATA_ARRAX_DIED       = 2
+    };
+
+    explicit classic_boss_khalith_dreadspinner(Creature* creature) : ScriptedAI(creature) { }
+
+    void InitializeAI() override
+    {
+        me->SetCanMelee(false);
+        ScriptedAI::InitializeAI();
+    }
+
+    void Reset() override
+    {
+        _events.Reset();
+        _fixateTarget.Clear();
+        _gallowsTarget.Clear();
+        me->SetCanMelee(false);
+    }
+
+    void JustEngagedWith(Unit* who) override
+    {
+        ScriptedAI::JustEngagedWith(who);
+        DoZoneInCombat();
+        if (Creature* arrax = me->FindNearestCreature(NPC_BROODWEAVER_ARRAX, 60.0f))
+            if (!arrax->IsInCombat() && arrax->AI())
+                arrax->AI()->SetData(DATA_BOND_PULLED, DATA_BOND_PULLED);
+        _events.ScheduleEvent(EVENT_FIXATE, 1200ms, 2400ms);
+        _events.ScheduleEvent(EVENT_CHECK_REACH, 250ms);
+    }
+
+    void SetData(uint32 id, uint32 value) override
+    {
+        if (id == DATA_BOND_PULLED && value == DATA_BOND_PULLED && !me->IsInCombat() && me->IsAlive())
+            DoZoneInCombat();
+        else if (id == DATA_ARRAX_DIED && value == DATA_ARRAX_DIED && me->IsAlive())
+            DoCastSelf(SPELL_KHALITH_ENRAGE, true);
+    }
+
+    void EnterEvadeMode(EvadeReason why) override
+    {
+        ClearWebs();
+        ScriptedAI::EnterEvadeMode(why);
+    }
+
+    void JustDied(Unit* /*killer*/) override
+    {
+        ClearWebs();
+    }
+
+    void UpdateAI(uint32 diff) override
+    {
+        if (!UpdateVictim())
+            return;
+
+        _events.Update(diff);
+        while (uint32 eventId = _events.ExecuteEvent())
+        {
+            switch (eventId)
+            {
+                case EVENT_FIXATE:
+                    if (me->HasUnitState(UNIT_STATE_CASTING))
+                    {
+                        _events.Repeat(500ms);
+                        break;
+                    }
+                    if (Unit* target = SelectTarget(SelectTargetMethod::Random, 0, 0.0f, true))
+                    {
+                        _fixateTarget = target->GetGUID();
+                        DoCast(target, SPELL_FIXATE);
+                        TC_LOG_DEBUG("server.raids", "[raids] Khalith fixates {}", target->GetName());
+                    }
+                    _events.Repeat(21000ms, 21900ms);
+                    break;
+                case EVENT_CHECK_REACH:
+                    CheckReach();
+                    _events.Repeat(250ms);
+                    break;
+                default:
+                    break;
+            }
+        }
+    }
+
+private:
+    void CheckReach()
+    {
+        // Gallows cast running: a player who got out of reach breaks it, then he fixates again.
+        if (!_gallowsTarget.IsEmpty())
+        {
+            Spell* spell = me->GetCurrentSpell(CURRENT_GENERIC_SPELL);
+            if (!spell || spell->GetSpellInfo()->Id != SPELL_COILED_GALLOWS)
+            {
+                _gallowsTarget.Clear();
+                _events.RescheduleEvent(EVENT_FIXATE, 500ms);
+                return;
+            }
+            Unit* target = ObjectAccessor::GetUnit(*me, _gallowsTarget);
+            if (!target || !target->IsAlive() || !me->IsWithinMeleeRange(target))
+            {
+                me->InterruptSpell(CURRENT_GENERIC_SPELL);
+                _gallowsTarget.Clear();
+                _events.RescheduleEvent(EVENT_FIXATE, 500ms);
+            }
+            return;
+        }
+
+        if (_fixateTarget.IsEmpty())
+            return;
+
+        Spell* channel = me->GetCurrentSpell(CURRENT_CHANNELED_SPELL);
+        if (!channel || channel->GetSpellInfo()->Id != SPELL_FIXATE)
+            return;
+
+        Unit* target = ObjectAccessor::GetUnit(*me, _fixateTarget);
+        if (!target || !target->IsAlive() || target->HasAura(SPELL_GALLOWS_WEB) || !me->IsWithinMeleeRange(target))
+            return;
+
+        me->InterruptSpell(CURRENT_CHANNELED_SPELL);
+        _fixateTarget.Clear();
+        _gallowsTarget = target->GetGUID();
+        DoCast(target, SPELL_COILED_GALLOWS);
+        _events.RescheduleEvent(EVENT_FIXATE, 4500ms);
+        TC_LOG_DEBUG("server.raids", "[raids] Khalith casts Coiled Gallows on {}", target->GetName());
+    }
+
+    void ClearWebs()
+    {
+        if (InstanceScript* instance = me->GetInstanceScript())
+            instance->DoRemoveAurasDueToSpellOnPlayers(SPELL_GALLOWS_WEB);
+    }
+
+    EventMap _events;
+    ObjectGuid _fixateTarget;
+    ObjectGuid _gallowsTarget;
+};
+
+// Coiled Gallows web on the player (1292098): its tooltip says "pacifying and immobilizing"; the immobilizing comes from a
+// vehicle ride we have no data for, so the player is rooted while the web lasts.
+class classic_aura_khalith_coiled_gallows_web : public AuraScript
+{
+    void HandleApply(AuraEffect const* /*aurEff*/, AuraEffectHandleModes /*mode*/)
+    {
+        GetTarget()->SetControlled(true, UNIT_STATE_ROOT);
+    }
+
+    void HandleRemove(AuraEffect const* /*aurEff*/, AuraEffectHandleModes /*mode*/)
+    {
+        GetTarget()->SetControlled(false, UNIT_STATE_ROOT);
+    }
+
+    void Register() override
+    {
+        AfterEffectApply += AuraEffectApplyFn(classic_aura_khalith_coiled_gallows_web::HandleApply, EFFECT_2, SPELL_AURA_MOD_NO_ACTIONS, AURA_EFFECT_HANDLE_REAL);
+        AfterEffectRemove += AuraEffectRemoveFn(classic_aura_khalith_coiled_gallows_web::HandleRemove, EFFECT_2, SPELL_AURA_MOD_NO_ACTIONS, AURA_EFFECT_HANDLE_REAL);
+    }
+};
+
 void AddSC_classic_instance_forever_raids()
 {
     new classic_instance_hyjal_summit();
     new classic_instance_barrow_deeps();
     RegisterSpellScript(classic_spell_ancient_of_decay_putrefaction);
     RegisterSpellScript(classic_aura_ancient_of_decay_putrefaction_channel);
+    RegisterSpellScript(classic_spell_chillhowl_stalagmite_upheaval);
+    RegisterSpellScript(classic_aura_chillhowl_stalagmite_upheaval_mark);
+    RegisterCreatureAI(classic_boss_khalith_dreadspinner);
+    RegisterSpellScript(classic_aura_khalith_coiled_gallows_web);
 }

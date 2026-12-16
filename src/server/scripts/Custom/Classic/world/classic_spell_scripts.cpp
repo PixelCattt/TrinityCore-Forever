@@ -1786,8 +1786,11 @@ class classic_spell_pri_vampiric_embrace : public AuraScript
 
         CastSpellExtraArgs args(aurEff);
         args.AddSpellMod(SPELLVALUE_BASE_POINT0, heal);
+        // the custom value is read back as the same type (SpellEffectValue, a double): it was stored as AuraEffect::GetAmount's double
+        // and read as int32, a std::any_cast that never matches, so the priest got the party's share without the raise (trevaine,
+        // 12-05: "the 100% increase value that the priest is supposed to receive is missing")
         if (AuraEffect const* selfBonus = GetAura()->GetEffect(EFFECT_1); selfBonus && selfBonus->GetAmount() > 0)
-            args.SetCustomArg(selfBonus->GetAmount());
+            args.SetCustomArg(SpellEffectValue(selfBonus->GetAmount()));
         priest->CastSpell(priest, SPELL_VAMPIRIC_EMBRACE_HEAL, args);
     }
 
@@ -1808,7 +1811,7 @@ class classic_spell_pri_vampiric_embrace_heal : public SpellScript
         if (GetHitUnit() != GetCaster())
             return;
 
-        if (int32 const* selfBonusPct = std::any_cast<int32>(&GetSpell()->m_customArg))
+        if (SpellEffectValue const* selfBonusPct = std::any_cast<SpellEffectValue>(&GetSpell()->m_customArg))
             SetEffectValue(GetEffectValue() + CalculatePct(GetEffectValue(), *selfBonusPct));
     }
 
@@ -1982,7 +1985,9 @@ class classic_spell_item_fatal_wound : public SpellScript
 // Drain Life 16414 and Corpse Eater 1299869 (health leech) and Smite 1299631 against Undead, Lightning Bolt 1292851 against Mechanical,
 // Holy Cleaver 1293787 against Undead and boars ("Swine"), Blazewind Blast 1282503 against wolves. Blazewind Blast's tooltip also names
 // Worgen, who are humanoids with no family to tell them apart, so only wolves get it (wowsims/forever, MIT, tools/database/overrides/
-// spell_overrides.go, VersusBonuses).
+// spell_overrides.go, VersusBonuses). Raid weapons from the same list: Soulrip 1307288 (Soulrip Staff) against Undead, Light in the Dark
+// 1307940 (Abysswalker Greathammer) against Undead and Demons, Skyshatter 1307696 (Secare'alas) against Dragonkin, Rotcleaver 1306622
+// against Undead. The "Plants" and "Winged enemies" of the last two are no creature type or family, so they get nothing.
 class classic_spell_item_versus_bonus : public SpellScript
 {
     static bool IsFamily(Unit const* victim, CreatureFamily family)
@@ -1998,7 +2003,13 @@ class classic_spell_item_versus_bonus : public SpellScript
             case 16414:   // Drain Life
             case 1299869: // Corpse Eater
             case 1299631: // Smite
+            case 1307288: // Soulrip
+            case 1306622: // Rotcleaver
                 return victim->GetCreatureType() == CREATURE_TYPE_UNDEAD;
+            case 1307940: // Light in the Dark
+                return victim->GetCreatureType() == CREATURE_TYPE_UNDEAD || victim->GetCreatureType() == CREATURE_TYPE_DEMON;
+            case 1307696: // Skyshatter
+                return victim->GetCreatureType() == CREATURE_TYPE_DRAGONKIN;
             case 1292851: // Lightning Bolt
                 return victim->GetCreatureType() == CREATURE_TYPE_MECHANICAL;
             case 1293787: // Holy Cleaver
@@ -2205,6 +2216,41 @@ class classic_spell_item_moonshadow_stave : public AuraScript
     {
         DoCheckProc += AuraCheckProcFn(classic_spell_item_moonshadow_stave::CheckProc);
         OnEffectProc += AuraEffectProcFn(classic_spell_item_moonshadow_stave::HandleProc, EFFECT_0, SPELL_AURA_DUMMY);
+    }
+};
+
+// 1308128 - Prism of Duality (trinket 278304): "Chance on harmful spellcast to deal $1308132s1 Nature or Arcane damage." The aura is a
+// dummy that fired nothing; this fires Nature 1308131 or Arcane 1308132 at the target, one in two each. The spell_proc row sets 2.8 a
+// minute on damaging harmful spells (wowsims/forever, MIT, b493565a7). Its "times as much damage to Elves" is left out: elves are no
+// creature type or family the server knows.
+class classic_spell_item_prism_of_duality : public AuraScript
+{
+    static constexpr uint32 SPELL_PRISM_NATURE = 1308131;
+    static constexpr uint32 SPELL_PRISM_ARCANE = 1308132;
+
+    bool Validate(SpellInfo const* /*spellInfo*/) override
+    {
+        return ValidateSpellInfo({ SPELL_PRISM_NATURE, SPELL_PRISM_ARCANE });
+    }
+
+    bool CheckProc(ProcEventInfo& eventInfo)
+    {
+        Spell const* procSpell = eventInfo.GetProcSpell();
+        Unit* target = eventInfo.GetActionTarget();
+        return procSpell && !procSpell->IsTriggered() && target && target != eventInfo.GetActor();
+    }
+
+    void HandleProc(AuraEffect const* aurEff, ProcEventInfo& eventInfo)
+    {
+        PreventDefaultAction();
+        eventInfo.GetActor()->CastSpell(eventInfo.GetActionTarget(), urand(0, 1) ? SPELL_PRISM_NATURE : SPELL_PRISM_ARCANE,
+            CastSpellExtraArgs(aurEff));
+    }
+
+    void Register() override
+    {
+        DoCheckProc += AuraCheckProcFn(classic_spell_item_prism_of_duality::CheckProc);
+        OnEffectProc += AuraEffectProcFn(classic_spell_item_prism_of_duality::HandleProc, EFFECT_0, SPELL_AURA_DUMMY);
     }
 };
 
@@ -3149,6 +3195,7 @@ void AddSC_classic_spell_scripts()
     RegisterSpellScript(classic_spell_pri_vampiric_embrace);
     RegisterSpellScript(classic_spell_pri_vampiric_embrace_heal);
     RegisterSpellScript(classic_spell_item_moonshadow_stave);
+    RegisterSpellScript(classic_spell_item_prism_of_duality);
     RegisterSpellScript(classic_spell_item_argent_defender);
     RegisterSpellScript(classic_spell_item_fatal_wound);
     RegisterSpellScript(classic_spell_item_versus_bonus);

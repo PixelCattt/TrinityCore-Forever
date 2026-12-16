@@ -268,7 +268,7 @@ WorldPacket const* FeatureSystemStatusGlueScreen::Write()
     _worldPacket << int32(MaximumExpansionLevel);
     _worldPacket << int32(ContentSetID);
     _worldPacket << uint32(0);                              // DisabledGameModes
-    _worldPacket << uint32(0);                              // GameRules
+    _worldPacket << Size<uint32>(GameRules);                // GameRules, elements at the end of the packet
     _worldPacket << uint32(0);                              // AvailableGameModeIDs
     _worldPacket << int32(0);                               // ActiveTimerunningSeasonID
     _worldPacket << int32(0);                               // RemainingTimerunningSeasonSeconds
@@ -280,6 +280,14 @@ WorldPacket const* FeatureSystemStatusGlueScreen::Write()
     _worldPacket << uint32(0);                              // DebugTimeEvents
     _worldPacket << int32(MostRecentTimeEventID);
     _worldPacket << uint32(EventRealmQueues);
+
+    // The game rules were filled in (AuthHandler) but never written, so the client only got them with the in-world feature
+    // status. The micro menu checks its rules (Adventure Guide) once when it is built and never again, so the rules have to
+    // be there from the character screen on. DisabledGameModes, AvailableGameModeIDs and DebugTimeEvents are empty, so the
+    // rules go last and every fixed field keeps its offset.
+    // Thanks to shenkai4257 (shenkai4257/TC-Forever 73f70abd).
+    for (GameRuleValuePair const& gameRuleValue : GameRules)
+        _worldPacket << gameRuleValue;
 
     return &_worldPacket;
 }

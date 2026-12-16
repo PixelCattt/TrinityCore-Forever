@@ -511,7 +511,7 @@ namespace
         return out;
     }
 
-    void SendJson(LoginHttpSession& session, Trinity::Net::Http::RequestContext& context, std::string body, boost::beast::http::status status = boost::beast::http::status::ok)
+    void SendJson(LoginHttpSession& /*session*/, Trinity::Net::Http::RequestContext& context, std::string body, boost::beast::http::status status = boost::beast::http::status::ok)
     {
         context.response.result(status);
         context.response.set(boost::beast::http::field::content_type, "application/json;charset=utf-8");
@@ -580,14 +580,18 @@ LoginRESTService::RequestHandlerResult LoginRESTService::HandlePostLauncherLogin
         now, now + LauncherTokenDays * DAY, session->GetRemoteIpAddress().to_string(), tokenId);
 
     std::string gameAccounts;
-    if (QueryResult accounts = LoginDatabase.PQuery("SELECT id, username FROM account WHERE battlenet_account = {} ORDER BY battlenet_index", accountId))
+    // security: the account's highest account_access level on any realm (0 player ... 3 administrator), so the launcher can
+    // show its server-admin tools to administrators only. Display only: every server-side command checks its own level.
+    if (QueryResult accounts = LoginDatabase.PQuery("SELECT a.id, a.username, CAST(COALESCE((SELECT MAX(aa.SecurityLevel) FROM account_access aa "
+        "WHERE aa.AccountID = a.id), 0) AS UNSIGNED) AS security FROM account a WHERE a.battlenet_account = {} ORDER BY a.battlenet_index", accountId))
     {
         do
         {
             std::string name = (*accounts)[1].GetString();
             if (std::size_t hashPos = name.find('#'); hashPos != std::string::npos)
                 name = "WoW" + name.substr(hashPos + 1);
-            gameAccounts += Trinity::StringFormat(R"({}{{"id":{},"name":"{}"}})", gameAccounts.empty() ? "" : ",", (*accounts)[0].GetUInt32(), JsonEscape(name));
+            gameAccounts += Trinity::StringFormat(R"({}{{"id":{},"name":"{}","security":{}}})", gameAccounts.empty() ? "" : ",",
+                (*accounts)[0].GetUInt32(), JsonEscape(name), uint32((*accounts)[2].GetUInt64()));
         } while (accounts->NextRow());
     }
 

@@ -1,0 +1,312 @@
+###############################################################################
+# Register Panel - players create their own account on a web page
+#
+# The worldserver serves a small page on its own port. A player opens
+# http://<your address>:<RegisterPanel.Port>/ in a browser, picks a name and a
+# password, and gets a normal player account (no GM rights) with its game
+# account, exactly like "bnetaccount create" in the console. No console
+# access, SOAP, RA or GM login is needed.
+#
+# Copy this file to register_panel.conf (or put the keys into your own
+# zz-9-local.conf) and set RegisterPanel.Enable = 1. Forward TCP
+# RegisterPanel.Port in your router so players outside your home can reach it.
+#
+# Keys marked (restart) are read once at start; the rest also on
+# ".reload config".
+###############################################################################
+
+# ConfigMgr reads the first section of an extra config file: keep this header.
+[register_panel]
+
+#
+#    RegisterPanel.Enable
+#        Description: Serve the register page.  (restart)
+#        Default:     0 - off
+#                     1 - on
+
+RegisterPanel.Enable = 0
+
+#
+#    Logger.module.registerpanel
+#        Description: Where the panel logs sign-ups, password changes, refused and failed tries.
+#                     Level 3 (info) shows them in the console and Server.log; 2 (warn) hides them.
+#        Default:     3,Console Server
+
+Logger.module.registerpanel=3,Console Server
+
+#
+#    RegisterPanel.BindIP
+#        Description: Address the page listens on.  (restart)
+#                     "0.0.0.0" = every network card (needed for players on other PCs)
+#                     "127.0.0.1" = this PC only (behind a tunnel or reverse proxy)
+#        Default:     "0.0.0.0"
+
+RegisterPanel.BindIP = "0.0.0.0"
+
+#
+#    RegisterPanel.Port
+#        Description: TCP port of the page. Forward it in your router.  (restart)
+#                     Not 1119, 8081, 8085 (game) or StatusServer.Port.
+#        Default:     8088
+
+RegisterPanel.Port = 8088
+
+#
+#    RegisterPanel.TLS.Enable
+#    RegisterPanel.TLS.CertificateChain
+#    RegisterPanel.TLS.PrivateKey
+#        Description: Serve the page over https.  (restart)
+#                     Without https the password travels unencrypted. That is fine at
+#                     home, but for players on the internet use a certificate the browsers
+#                     trust (for example Let's Encrypt for a DuckDNS / No-IP name), or put the
+#                     page behind a tunnel or reverse proxy that adds https (then BindIP
+#                     "127.0.0.1" and RegisterPanel.TrustedProxy).
+#                     CertificateChain: PEM file, server certificate first, then intermediates.
+#                     PrivateKey:       PEM file with the key (no password).
+#        Default:     0, "", ""
+
+RegisterPanel.TLS.Enable = 0
+RegisterPanel.TLS.CertificateChain = ""
+RegisterPanel.TLS.PrivateKey = ""
+
+#
+#    RegisterPanel.Open
+#        Description: Accept new accounts. 0 keeps the page up (status, launcher, join
+#                     code) but refuses sign-ups.
+#        Default:     1
+
+RegisterPanel.Open = 1
+
+#
+#    RegisterPanel.Title
+#        Description: Server name shown on the page and in the join script.
+#        Default:     "" - the realm name
+
+RegisterPanel.Title = ""
+
+#
+#    RegisterPanel.AccountDomain
+#        Description: Accounts are created as <name>@<domain>. Must be the same as
+#                     LoginREST.DefaultAccountDomain in bnetserver.conf, so players log in
+#                     with the plain name.
+#        Default:     "local"
+
+RegisterPanel.AccountDomain = "local"
+
+#
+#    RegisterPanel.Name.MinLength
+#    RegisterPanel.Name.MaxLength
+#        Description: Length of the account name (A-Z, 0-9, . _ -, starting and ending
+#                     with a letter or digit).
+#        Default:     3, 32
+
+RegisterPanel.Name.MinLength = 3
+RegisterPanel.Name.MaxLength = 32
+
+#
+#    RegisterPanel.Password.MinLength
+#    RegisterPanel.Password.MaxLength
+#        Description: Length of the password (printable characters, no spaces).
+#        Default:     8, 64
+
+RegisterPanel.Password.MinLength = 8
+RegisterPanel.Password.MaxLength = 64
+
+#
+#    RegisterPanel.InviteCode
+#        Description: When set, the page asks for this code and only people who have it
+#                     can sign up (send it with the address to your friends).
+#        Default:     "" - no code needed
+
+RegisterPanel.InviteCode = ""
+
+#
+#    RegisterPanel.NameCheck
+#        Description: Tell while typing whether a name is free. 0 = only on sending (people
+#                     can't probe which names exist).
+#        Default:     0 - (Off: only on sending)
+#                     1 - (On)
+
+RegisterPanel.NameCheck = 0
+
+#
+#    RegisterPanel.PasswordChange.Enable
+#        Description: Page to change the password of an existing account with the old password.
+#                     Works for every Battle.net account (name@domain or e-mail), also ones not
+#                     made with the panel. Players can do the same in game with
+#                     ".bnetaccount password".
+#        Default:     0 - (Disabled)
+#                     1 - (Enabled)
+
+RegisterPanel.PasswordChange.Enable = 0
+
+#
+#    RegisterPanel.Recovery.Enable
+#    RegisterPanel.Recovery.KeyFile
+#        Description: Recovery codes instead of "forgot password" e-mails. After sign-up and after
+#                     every password change the page shows a code once; with it a player can set
+#                     a new password when the old one is forgotten. The code is not stored: it is
+#                     computed from the account and a secret key in KeyFile, which the panel
+#                     creates on first start. A password change makes the old code worthless.
+#                     Keep KeyFile secret (whoever has it can reset any password the panel may
+#                     touch) and back it up with the auth database; without it all codes stop
+#                     working. A broken KeyFile is never overwritten, recovery just stays off.
+#                     Accounts made before this was on get a code with their next change.
+#                     A relative path is relative to the worldserver's working directory.
+#        Default:     0 - (Disabled), "register_panel.key"
+#                     1 - (Enabled)
+
+RegisterPanel.Recovery.Enable = 0
+RegisterPanel.Recovery.KeyFile = "register_panel.key"
+
+#
+#    RegisterPanel.AllowGMAccounts
+#        Description: Let password change and recovery work for accounts with any GM level.
+#                     0 keeps staff accounts out of reach of the web page (use the console).
+#        Default:     0 - (GM accounts are refused)
+#                     1 - (Allowed)
+
+RegisterPanel.AllowGMAccounts = 0
+
+#
+#    RegisterPanel.Limit.AccountsPerIpPerDay
+#    RegisterPanel.Limit.AccountsPerHour
+#    RegisterPanel.Limit.RequestsPerMinute
+#        Description: Sliding window limits against mass sign-ups. 0 = no limit.
+#                     AccountsPerIpPerDay: accounts one address may make in 24 hours.
+#                     AccountsPerHour:     accounts all addresses together may make in an hour.
+#                     RequestsPerMinute:   page actions (name checks, sending) per address.
+#                     The counts live in memory and start again when the server restarts.
+#        Default:     3, 60, 30
+
+RegisterPanel.Limit.AccountsPerIpPerDay = 3
+RegisterPanel.Limit.AccountsPerHour = 60
+RegisterPanel.Limit.RequestsPerMinute = 30
+
+#
+#    RegisterPanel.Limit.PasswordTriesPerAccount
+#    RegisterPanel.Limit.PasswordTriesPerIp
+#        Description: Password change and recovery tries per hour, for one account and for one
+#                     IP. Every try counts, right or wrong, so passwords and codes can't be
+#                     guessed. At least 1. Someone who spams tries can block the web page for
+#                     an account for up to an hour; logging in to the game is never blocked.
+#        Default:     5, 10
+
+RegisterPanel.Limit.PasswordTriesPerAccount = 5
+RegisterPanel.Limit.PasswordTriesPerIp = 10
+
+#
+#    RegisterPanel.ProofOfWork.Difficulty
+#        Description: Instead of a captcha (no Google, no third party) the browser solves a
+#                     small puzzle before it sends the form: about 2^Difficulty hashes. 18 takes
+#                     a normal PC well under a second and makes thousands of sign-ups by a
+#                     script expensive. 0 = off, at most 28.
+#        Default:     18
+
+RegisterPanel.ProofOfWork.Difficulty = 18
+
+#
+#    RegisterPanel.MinFormSeconds
+#        Description: A form sent sooner than this after the page loaded is refused (no
+#                     person types that fast).
+#        Default:     3
+
+RegisterPanel.MinFormSeconds = 3
+
+#
+#    RegisterPanel.TrustedProxy
+#        Description: Address of your own reverse proxy or tunnel (for example "127.0.0.1"
+#                     for a tunnel on this PC). Requests from it are counted by the player's
+#                     address in its X-Forwarded-For header. Never set it without such a proxy:
+#                     anyone could then pick the address the limits count.
+#        Default:     "" - none
+
+RegisterPanel.TrustedProxy = ""
+
+#
+#    RegisterPanel.JoinCode
+#    RegisterPanel.JoinCodeFile
+#        Description: The launcher's join code (WFB-...) shown to new players, with a
+#                     one-click join script. JoinCode is the code itself; JoinCodeFile is a
+#                     file the launcher writes it to, read again on every request, so a new
+#                     code (new internet address, new tunnel) shows at once. The WoW Forever
+#                     launcher keeps it in
+#                     "C:/Users/<you>/AppData/Roaming/forever-launcher/config/friends-launcher.txt"
+#                     (line code=...) while Host for friends is on.
+#        Default:     "", ""
+
+RegisterPanel.JoinCode = ""
+RegisterPanel.JoinCodeFile = ""
+
+#
+#    RegisterPanel.ShowJoinCode
+#        Description: Who sees the join code and the join script. The code holds your
+#                     internet address.
+#        Default:     0 - never
+#                     1 - everyone who opens the page
+#                     2 - only right after a successful sign-up (recommended when you use it)
+
+RegisterPanel.ShowJoinCode = 0
+
+#
+#    RegisterPanel.JoinCode.Forward
+#        Description: When the join code changes (an update, a new address), players who still have an old code
+#                     can ask for the new one: the join script asks by itself and offers it ([Y/N]), and the
+#                     Discord bot sends a DM with a button. Only a code this server handed out is answered.
+#                     To change the code WITHOUT telling old holders (for example to keep someone out): set this
+#                     to 0, or delete RegisterPanel.JoinCode.HistoryFile and run ".reload config".
+#                     Needs RegisterPanel.ShowJoinCode 1 or 2.
+#        Default:     0 - (Off)
+#                     1 - (On)
+
+RegisterPanel.JoinCode.Forward = 0
+
+#
+#    RegisterPanel.JoinCode.KeepOld
+#        Description: How many old join codes are kept and forwarded (1-50).
+#        Default:     5
+
+RegisterPanel.JoinCode.KeepOld = 5
+
+#
+#    RegisterPanel.JoinCode.ForwardDays
+#        Description: Days an old code is forwarded after it was replaced. 0 = as long as it is kept.
+#        Default:     30
+
+RegisterPanel.JoinCode.ForwardDays = 30
+
+#
+#    RegisterPanel.JoinCode.HistoryFile
+#        Description: Where the current and the old join codes are kept, so forwarding works after a restart.
+#        Default:     "register_panel_joincodes.txt"
+
+RegisterPanel.JoinCode.HistoryFile = "register_panel_joincodes.txt"
+
+#
+#    RegisterPanel.PublicUrl
+#        Description: How players reach this page, e.g. "https://play.example.org:8088". The join script asks
+#                     there for a newer join code. Empty = the address the player used to download the script.
+#        Default:     ""
+
+RegisterPanel.PublicUrl = ""
+
+#
+#    RegisterPanel.LauncherUrl
+#    RegisterPanel.DiscordUrl
+#        Description: Download link for the launcher, and an optional Discord invite, both
+#                     shown on the page. "" hides them.
+
+RegisterPanel.LauncherUrl = "https://github.com/Karrz1/Karrz-playerbots-wow-forever/releases/latest/download/WoWForeverLauncher.exe"
+RegisterPanel.DiscordUrl = ""
+
+#
+#    RegisterPanel.WebRoot
+#        Description: Folder with your own copies of index.html, panel.css, panel.js,
+#                     i18n.js and favicon.svg (start from src/modules/RegisterPanel/web).
+#                     Files missing there come from the built-in page.
+#                     A background.mp4 / .webm / .webp / .jpg there becomes the page
+#                     background (a video loops muted; keep it under about 15 MB).
+#                     A logo.svg / .webp / .png there replaces the built-in crest.
+#        Default:     "" - the built-in page
+
+RegisterPanel.WebRoot = ""

@@ -34,15 +34,20 @@ uint32 GetClientWeatherId(WeatherState state)
 {
     switch (state)
     {
+        // live sends 1 at intensity 0 for clear weather, also on entering a zone that has none (565 in a few Eastern Kingdoms zones)
+        case WEATHER_STATE_FINE:             return 1;
         case WEATHER_STATE_LIGHT_RAIN:       return 625;
         case WEATHER_STATE_MEDIUM_RAIN:      return 579;
         case WEATHER_STATE_HEAVY_RAIN:       return 580; // live 71037 heavy rain (586 is rain with thunder)
         case WEATHER_STATE_LIGHT_SNOW:       return 628; // live 71037 snow ids (Dun Morogh, Loch Modan)
         case WEATHER_STATE_MEDIUM_SNOW:      return 629;
         case WEATHER_STATE_HEAVY_SNOW:       return 630;
-        case WEATHER_STATE_LIGHT_SANDSTORM:  return 592;
-        case WEATHER_STATE_MEDIUM_SANDSTORM: return 600;
-        case WEATHER_STATE_HEAVY_SANDSTORM:  return 602;
+        // live sandstorm ids (captures 12-01..12-11): Badlands 598 at intensity 0.53-0.55 and 632 at 0.81, Silithus 598 at 0.58.
+        // No light one was seen; it takes 598 (INFERRED). The old 592/600/602 were snow in this client (Discord 12-15: snow in
+        // Badlands and Tanaris).
+        case WEATHER_STATE_LIGHT_SANDSTORM:  return 598;
+        case WEATHER_STATE_MEDIUM_SANDSTORM: return 598;
+        case WEATHER_STATE_HEAVY_SANDSTORM:  return 632;
         case WEATHER_STATE_THUNDERS:         return 584;
         default:                             return state;
     }

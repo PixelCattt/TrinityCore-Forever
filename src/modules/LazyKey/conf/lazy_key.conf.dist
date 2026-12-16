@@ -1,0 +1,15 @@
+[lazy_key]
+
+###################################################################################################
+# LAZY KEY
+#
+#    LazyKey.Enable
+#        Description: Players may use .lazy, the one-button rotation: each press casts the next
+#                     spell of the player's class and role on the target.
+#        Default:     0 - (Disabled)
+#                     1 - (Enabled)
+
+LazyKey.Enable = 0
+
+#
+###################################################################################################

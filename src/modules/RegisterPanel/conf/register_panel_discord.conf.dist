@@ -1,0 +1,106 @@
+#
+# Register Panel - Discord bot
+#
+# Lets the Forever Discord bot (contrib/discord_bot) create accounts, change passwords and reset them with a
+# recovery code for players, through the Register Panel. The panel itself must be on (register_panel.conf,
+# RegisterPanel.Enable = 1); the bot calls it on RegisterPanel.Port.
+#
+# What the bot can never do: anything for GM accounts (password change and recovery of an account with any GM level
+# is always refused through Discord, whatever RegisterPanel.AllowGMAccounts says), and no GM commands at all.
+#
+# Two places set limits:
+#   - here, in the worldserver: the hard limits per Discord user. A wrong or changed bot config can not get past them.
+#   - in the bot's discord_bot.json ("accounts"): who may use the commands (role, channel, age of the Discord
+#     account), how many accounts one Discord user may have in total, and the wait between two tries.
+# The per-account limit RegisterPanel.Limit.PasswordTriesPerAccount (register_panel.conf) is shared by the web page
+# and the bot: guessing one account's password stays slow whichever way it is tried.
+#
+
+###################################################################################################
+# DISCORD BOT ACCESS
+#
+#    RegisterPanel.Discord.Enable
+#        Description: Accept calls from the Discord bot.
+#        Default:     0 - (Off)
+#                     1 - (On)
+
+RegisterPanel.Discord.Enable = 0
+
+#
+#    RegisterPanel.Discord.Token
+#        Description: The secret the bot sends with every call. At least 32 characters; put the same value into
+#                     "panel_token" in discord_bot.json. Make one with, for example (PowerShell):
+#                     -join ((48..57)+(65..90)+(97..122) | Get-Random -Count 48 | % {[char]$_})
+#                     Whoever has it can make accounts and try passwords as the bot: keep it secret.
+#        Default:     "" - (the bot stays locked out)
+
+RegisterPanel.Discord.Token = ""
+
+#
+#    RegisterPanel.Discord.AllowedIPs
+#        Description: Addresses the bot may call from, separated by commas. The bot normally runs on the same PC.
+#                     This is the connection's own address, never X-Forwarded-For.
+#        Default:     "127.0.0.1,::1"
+
+RegisterPanel.Discord.AllowedIPs = "127.0.0.1,::1"
+
+#
+###################################################################################################
+
+###################################################################################################
+# DISCORD COMMANDS
+#
+#    RegisterPanel.Discord.Register.Enable
+#        Description: /bnetregister - create an account.
+#        Default:     0 - (Off)
+#                     1 - (On)
+
+RegisterPanel.Discord.Register.Enable = 0
+
+#
+#    RegisterPanel.Discord.PasswordChange.Enable
+#        Description: /bnetpassword - change a password with the old one. Also needs
+#                     RegisterPanel.PasswordChange.Enable = 1.
+#        Default:     0 - (Off)
+#                     1 - (On)
+
+RegisterPanel.Discord.PasswordChange.Enable = 0
+
+#
+#    RegisterPanel.Discord.Recovery.Enable
+#        Description: /bnetrecover - set a new password with the recovery code. Also needs
+#                     RegisterPanel.Recovery.Enable = 1.
+#        Default:     0 - (Off)
+#                     1 - (On)
+
+RegisterPanel.Discord.Recovery.Enable = 0
+
+#
+###################################################################################################
+
+###################################################################################################
+# DISCORD LIMITS (per Discord user)
+#
+#    RegisterPanel.Discord.Limit.AccountsPerUserPerDay
+#        Description: Accounts one Discord user may create in 24 hours. 0 = no accounts through Discord.
+#                     The total per user is "max_per_user" in discord_bot.json.
+#        Default:     1
+
+RegisterPanel.Discord.Limit.AccountsPerUserPerDay = 1
+
+#
+#    RegisterPanel.Discord.Limit.PasswordTriesPerUser
+#        Description: Password change and recovery tries of one Discord user per hour, right or wrong (1-100).
+#        Default:     5
+
+RegisterPanel.Discord.Limit.PasswordTriesPerUser = 5
+
+#
+#    RegisterPanel.Discord.Limit.RequestsPerMinute
+#        Description: Calls of any kind for one Discord user per minute (1-1000).
+#        Default:     10
+
+RegisterPanel.Discord.Limit.RequestsPerMinute = 10
+
+#
+###################################################################################################

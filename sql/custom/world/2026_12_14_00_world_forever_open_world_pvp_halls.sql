@@ -1,0 +1,16 @@
+-- Stormwind Champions' Hall and Orgrimmar Hall of Legends: open world as on live, no loading screen into an instance.
+-- Walking through the Officer's Door in Stormwind (or into the Hall of Legends in Orgrimmar) teleported the player into
+-- the old 1.12 instanced copies of the halls (maps 449 and 450). On live the halls are ordinary rooms of the cities:
+--  - the 1.60 client's AreaTrigger.db2 has no triggers 2532 and 2527; they came back with the vanilla triggers we add
+--    by hotfix (2026_09_28_02_hotfixes_classic_areatriggers.sql, from VMaNGOS) and the teleports that go with them
+--    (2026_09_28_17_world_classic_areatrigger_teleport.sql, 2026_09_27_00_world_forever_baseline_01.sql);
+--  - the rooms on maps 0 and 1 are already spawned from the Forever captures (2026_10_01_03_world_forever_sniff.sql):
+--    the vendors (Captain Dirgehammer 12777, Lieutenant Karter 12783, Master Sergeant Biggins 12781, Sergeant Major
+--    Clate 12785, Lieutenant Jackspring 12784, Lieutenant Rachel Vaccar 12778; Lady Palanseer 12792, Brave Stonehide
+--    12793 and the others in Orgrimmar), the chairs, the ranks plaque and the Officer's Door (gameobject 21201820).
+-- Without the teleport the server ignores the trigger (no script, quest or inn uses 2532 or 2527) and the player walks
+-- into the room. Tested in Stormwind on 0.1.42.1 (forever-bots): no loading screen, the vendors are in the room, the door
+-- still opens. Orgrimmar has the same setup (trigger 2527 -> map 450, the live vendors already spawned on map 1).
+-- The instanced copies on maps 449 and 450 stay in the database, unreachable.
+-- Safe to run again.
+DELETE FROM `areatrigger_teleport` WHERE `ID` IN (2527, 2532);

@@ -45,6 +45,13 @@ void PlayerTaxi::InitTaxiNodesForLevel(uint32 race, uint32 chrClass, uint8 level
     // Orgrimmar, the Crossroads and Ratchet, not Thunder Bluff, Undercity or Moonglade that retail's start list per race hands out.
     // (An earlier beta sniff, build 70170, had a level 15 Skyborne who knew them all; live does not do that.)
     // Realms that want every flight point known keep using AllFlightPaths = 1 in worldserver.conf.
+    // Night elves are the exception, as in vanilla: they start with Rut'theran Village (27) and Auberdine (26), so the flight
+    // from Teldrassil to Darkshore is open without the boat trip (live players, Discord 12-15; other races take the boat first).
+    if (race == RACE_NIGHTELF)
+    {
+        SetTaximaskNode(26);
+        SetTaximaskNode(27);
+    }
     (void)level;
 }
 

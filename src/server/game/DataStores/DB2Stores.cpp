@@ -3128,6 +3128,11 @@ std::vector<SkillLineAbilityEntry const*> const* DB2Manager::GetSkillLineAbiliti
 
 SkillRaceClassInfoEntry const* DB2Manager::GetSkillRaceClassInfo(uint32 skill, uint8 race, uint8 class_) const
 {
+    // Classic 1.60: one skill can have two rows matching the same race (Darnassian: row 42 covers the night elves and the
+    // Skyborne, row 43 covers every race but the night elves), and the unordered container hands back whichever was
+    // inserted last. The available row is the skill the race really has; the Availability 0 row is the obsolete one
+    // Player::_LoadSkills drops.
+    SkillRaceClassInfoEntry const* obsolete = nullptr;
     for (auto&& [_, skllRaceClassInfo] : Trinity::Containers::MapEqualRange(_skillRaceClassInfoBySkill, skill))
     {
         if (!skllRaceClassInfo->RaceMask.IsEmpty() && !(skllRaceClassInfo->RaceMask.HasRace(race)))
@@ -3135,10 +3140,13 @@ SkillRaceClassInfoEntry const* DB2Manager::GetSkillRaceClassInfo(uint32 skill, u
         if (skllRaceClassInfo->ClassMask && !(skllRaceClassInfo->ClassMask & (1 << (class_ - 1))))
             continue;
 
-        return skllRaceClassInfo;
+        if (skllRaceClassInfo->Availability == 1)
+            return skllRaceClassInfo;
+        if (!obsolete)
+            obsolete = skllRaceClassInfo;
     }
 
-    return nullptr;
+    return obsolete;
 }
 
 std::vector<SkillRaceClassInfoEntry const*> DB2Manager::GetSkillRaceClassInfo(uint32 skill) const

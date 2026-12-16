@@ -3163,6 +3163,27 @@ class spell_dru_yseras_gift_group_heal : public SpellScript
     }
 };
 
+// 1291807 - Dream Venom (Embrace of the Viper 5-piece bonus): the bonus turns Cat Form into a serpent (Unit::GetModelForForm), so a
+// druid who completes or breaks the set while in Cat Form changes look at once
+class spell_dru_classic_dream_venom : public AuraScript
+{
+    static void RefreshForm(AuraScript const& script)
+    {
+        Unit* target = script.GetTarget();
+        if (target->GetShapeshiftForm() == FORM_CAT_FORM)
+            target->RestoreDisplayId(target->IsMounted());
+    }
+
+    void HandleApply(AuraEffect const* /*aurEff*/, AuraEffectHandleModes /*mode*/) { RefreshForm(*this); }
+    void HandleRemove(AuraEffect const* /*aurEff*/, AuraEffectHandleModes /*mode*/) { RefreshForm(*this); }
+
+    void Register() override
+    {
+        AfterEffectApply += AuraEffectApplyFn(spell_dru_classic_dream_venom::HandleApply, EFFECT_0, SPELL_AURA_PROC_TRIGGER_SPELL, AURA_EFFECT_HANDLE_REAL);
+        AfterEffectRemove += AuraEffectRemoveFn(spell_dru_classic_dream_venom::HandleRemove, EFFECT_0, SPELL_AURA_PROC_TRIGGER_SPELL, AURA_EFFECT_HANDLE_REAL);
+    }
+};
+
 // 414924 - Feral Charge (Cat): "Leap behind an enemy." Its effect 0 is effect 175, which this client uses as a jump to a destination
 // (dest behind the target, Amplitude = speed multiplier, MiscValue / MiscValueB = min / max arc height in tenths, the same fields
 // as SPELL_EFFECT_JUMP_DEST); the core has no handler for 175, so the leap is done here the way Spell::EffectJumpDest does it.
@@ -3202,6 +3223,7 @@ class spell_dru_classic_feral_charge_cat : public SpellScript
 void AddSC_druid_spell_scripts()
 {
     RegisterSpellScript(spell_dru_classic_feral_charge_cat);
+    RegisterSpellScript(spell_dru_classic_dream_venom);
     RegisterSpellScript(spell_dru_abundance);
     RegisterSpellScript(spell_dru_astral_communion_celestial_alignment);
     RegisterSpellScript(spell_dru_astral_smolder);

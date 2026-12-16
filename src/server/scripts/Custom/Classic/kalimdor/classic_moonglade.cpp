@@ -274,6 +274,10 @@ struct classic_npc_keeper_remulos : public EscortAI
             me->RemoveNpcFlag(UNIT_NPC_FLAG_QUESTGIVER);
             LoadClassicEscortPath(this, EscortPath11832, [](uint32) { return false; });
             Start(true, player->GetGUID(), quest);
+            // "Wait for Keeper Remulos": the player waits while he walks about 130 yards to Lake Elune'ara, past the escort's
+            // 100-yard range, which made him despawn on the way so the quest never finished. The walk is his own script
+            // (UpdateAI below), which puts him back itself when the player is gone.
+            SetDespawnAtFar(false);
         }
     }
 
@@ -687,7 +691,16 @@ struct classic_npc_keeper_remulos : public EscortAI
 
         Player* player = GetPlayerForEscort();
         if (!player || player->GetQuestStatus(QUEST_WAKING_LEGENDS) != QUEST_STATUS_INCOMPLETE)
+        {
+            // The player logged out, left the map or dropped the quest. Without the escort's range check nothing else ends the
+            // event, and Remulos would stand at the lake with no quest mark for good: put him back as he was.
+            if (Creature* malfurion = ObjectAccessor::GetCreature(*me, _malfurionGUID))
+                malfurion->DespawnOrUnsummon();
+            me->SetNpcFlag(UNIT_NPC_FLAG_QUESTGIVER);
+            _questActive = 0;
+            me->DespawnOrUnsummon(0s, 1s);
             return;
+        }
 
         if (!_eventWLStarted)
         {

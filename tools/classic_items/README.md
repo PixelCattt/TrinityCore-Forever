@@ -22,6 +22,11 @@ Inputs: the 70532 `ItemSparse.db2` and `RandPropPoints.db2`, and a vMaNGOS world
      `--first-effect-id`) with their `hotfix_data` after the item rows. Vanilla cooldowns of 0 are written as -1 (none), as
      the client stores them.
    With the client links the `--validate` check stays at 92.8%.
+4. Weapons and every armor piece whose appearance the server collects (`CollectionMgr::CanAddAppearance`) also get an
+   `item_search_name` row (copied from their `item_sparse` columns) with its `hotfix_data` after the effects. The client builds
+   its transmog lists from ItemSearchName, so an item without a row is collected but never listed. Armor is no exception: the
+   Judgement set was collected and missing from the transmogrifier until its eight rows went out. The sheathe type is taken
+   from the client's `Item.db2` (next to `ItemSparse.db2`), since vMaNGOS gives 0 to some shields and off-hands.
 
 Stats: value = allocation x RandPropPoints(item level, quality, slot) / 10000, rounded, as `Item::GetItemStatValue` and the
 client tooltip compute it. Vanilla percentage bonuses are stored as rating: 14 crit, 10 hit, 12 dodge, 15 parry, 5 block per 1%.

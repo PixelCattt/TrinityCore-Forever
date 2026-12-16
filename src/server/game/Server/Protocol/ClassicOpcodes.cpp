@@ -34,8 +34,8 @@ namespace
 //  - server group 0x4D (retail 0x4C, assumed by symmetry)
 constexpr uint32 ClassicClientConnectionGroup = 0x45;
 constexpr uint32 RetailClientConnectionGroup = 0x44;
-constexpr uint32 ClassicServerConnectionGroup = 0x4D;
-constexpr uint32 RetailServerConnectionGroup = 0x4C;
+[[maybe_unused]] constexpr uint32 ClassicServerConnectionGroup = 0x4D;
+[[maybe_unused]] constexpr uint32 RetailServerConnectionGroup = 0x4C;
 
 // explicit Classic 1.60.1.70009 client opcode -> retail core opcode overrides
 std::unordered_map<uint32, uint32> const ClientOpcodes =
@@ -85,7 +85,7 @@ constexpr uint32 WithOpcodeGroup(uint32 opcode, uint32 group) { return (group <<
 
 // Hypothesis under test: every opcode group is shifted by +1 in Classic (verified for the connection groups 0x44/0x4C)
 constexpr uint32 FirstRetailClientGroup = 0x2A;
-constexpr uint32 LastRetailClientGroup = RetailClientConnectionGroup;
+[[maybe_unused]] constexpr uint32 LastRetailClientGroup = RetailClientConnectionGroup;
 constexpr uint32 FirstRetailServerGroup = 0x45;
 constexpr uint32 LastRetailServerGroup = 0x6A;
 constexpr uint32 ChatRetailServerGroup = 0x4A;
@@ -99,6 +99,9 @@ constexpr uint32 GuildRetailServerGroup = 0x51;
 //    ACCOUNT_DATA_TIMES 0x1B6, SERVER_TIME_OFFSET 0x1C0, TUTORIAL_FLAGS 0x269, MIRROR_VARS 0x372, BATTLENET_RESPONSE 0x2B0;
 //    the inserted message is index 0x98: the official 70338 sniff has PARTY_UPDATE (0x97) unchanged at 0x470097
 // Classic.OpcodeGroupShift: -1 (default) = from the realm's game build (realmlist.gamebuild >= 70291 -> 1), or 0 / 1.
+// A realm with gamebuild 0 serves any client build, so it has no build of its own: it uses the newest numbering, which 70291+
+// clients wait for. The SMSG_AUTH_CHALLENGE goes out before CMSG_AUTH_SESSION says which build connected, so a client below
+// 70291 cannot complete the handshake there.
 static uint32 ExtraGroupShift()
 {
     static uint32 const shift = []() -> uint32
@@ -107,7 +110,11 @@ static uint32 ExtraGroupShift()
         if (configured >= 0)
             return uint32(configured);
         std::shared_ptr<Realm const> realm = sRealmList->GetCurrentRealm();
-        return realm && realm->Build >= 70291 ? 1 : 0;
+        if (!realm)
+            return 0;
+        if (!realm->Build)
+            return 1;
+        return realm->Build >= 70291 ? 1 : 0;
     }();
     return shift;
 }
@@ -122,7 +129,7 @@ bool ClassicOpcodes::IsBuild70425OrLater()
     static bool const later = []()
     {
         std::shared_ptr<Realm const> realm = sRealmList->GetCurrentRealm();
-        return realm && realm->Build >= 70425;
+        return realm && (realm->Build == 0 || realm->Build >= 70425);
     }();
     return later;
 }

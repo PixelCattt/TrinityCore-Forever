@@ -24,8 +24,11 @@
 #include "Hash.h"
 #include "ObjectGuid.h"
 #include "Optional.h"
+#include <mutex>
 #include <shared_mutex>
+#include <string>
 #include <unordered_map>
+#include <vector>
 
 /*
  * - Resetting instance difficulties with reset schedule from UI seems only possible either when its completed or in group (and only with LockID)
@@ -293,6 +296,35 @@ public:
 
     static InstanceResetTimePoint GetNextResetTime(MapDb2Entries const& entries);
 
+    /*
+     * Instance.KeepDungeonProgress (off by default): dungeons without a reset schedule (the Classic 5-man
+     * dungeons) keep their instance id, boss states and dead creatures across a server shutdown or restart.
+     * Tables instance_dungeon_progress (one row per kept instance) and instance_dungeon_progress_owner
+     * (which instance each player was last in, per map). Anything that ends an instance today (a reset,
+     * or the map unloading after everyone has left) still ends it and removes the rows; only shutdown keeps them.
+     */
+    struct KeptDungeonProgress
+    {
+        uint32 MapId = 0;
+        Difficulty DifficultyId = Difficulty(0);
+        std::string Data;
+    };
+
+    /// Startup: with the option on, loads kept dungeons and marks their ids used; with it off, clears the tables.
+    void LoadDungeonProgress();
+    /// Kept instance of this map and difficulty that the player (or group leader) was last in, 0 if none.
+    uint32 FindKeptDungeonInstance(ObjectGuid const& ownerGuid, uint32 mapId, Difficulty difficulty) const;
+    /// Saved state of a kept instance, if there is one for this map.
+    Optional<KeptDungeonProgress> GetKeptDungeonProgress(uint32 instanceId, uint32 mapId) const;
+    bool IsKeptDungeonInstance(uint32 mapId, uint32 instanceId) const;
+    /// Writes the instance state; synchronous at shutdown, when the async queue may no longer run.
+    void SaveDungeonProgress(uint32 instanceId, uint32 mapId, Difficulty difficulty, std::string data, bool synchronous);
+    void SetDungeonProgressOwner(ObjectGuid const& playerGuid, uint32 mapId, uint32 instanceId);
+    /// The instance ended (reset, or unloaded while the server runs): forget its state, owners and dead creatures.
+    void DeleteDungeonProgress(uint32 mapId, uint32 instanceId);
+    /// A player resets instances: kept dungeons of theirs that are not loaded are dropped. Returns their map ids.
+    std::vector<uint32> ForgetUnloadedDungeonProgress(ObjectGuid const& playerGuid);
+
 private:
     InstanceLockMgr();
     InstanceLockMgr(InstanceLockMgr const& right) = delete;
@@ -313,6 +345,11 @@ private:
     LockMap _instanceLocksByPlayer;
     std::unordered_map<uint32, std::weak_ptr<SharedInstanceLockData>> _instanceLockDataById;
     bool _unloading = false;
+
+    // Instance.KeepDungeonProgress; maps run on several threads, so both are behind _dungeonProgressMutex
+    mutable std::mutex _dungeonProgressMutex;
+    std::unordered_map<uint32 /*instanceId*/, KeptDungeonProgress> _keptDungeons;
+    std::unordered_map<ObjectGuid, std::unordered_map<uint32 /*mapId*/, uint32 /*instanceId*/>> _keptDungeonOwners;
 };
 
 #define sInstanceLockMgr InstanceLockMgr::Instance()

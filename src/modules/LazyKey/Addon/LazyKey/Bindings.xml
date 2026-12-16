@@ -1,0 +1,5 @@
+<Bindings>
+    <Binding name="CLICK ForeverBotsKeyLazy:LeftButton" header="LAZYKEY" category="ADDONS"/>
+    <Binding name="CLICK ForeverBotsKeyLazyHeal:LeftButton" category="ADDONS"/>
+    <Binding name="CLICK ForeverBotsKeyLazyTank:LeftButton" category="ADDONS"/>
+</Bindings>

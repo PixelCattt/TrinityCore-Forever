@@ -15,22 +15,21 @@
  * with this program. If not, see <http://www.gnu.org/licenses/>.
  */
 
-#ifndef TRINITYCORE_PET_SCALING_H
-#define TRINITYCORE_PET_SCALING_H
 
-#include "DB2Structure.h"
+// One press of the lazy key: `.lazy [dps|tank|heal]` casts the next spell of the player's rotation on the target.
+#pragma once
 
-namespace PetScaling
+#include <string>
+
+class Player;
+
+namespace LazyKeyModule
 {
-    inline float FamilyScale(CreatureFamilyEntry const& family, uint8 level)
-    {
-        if (level >= family.MaxScaleLevel)
-            return family.MaxScale;
-        if (level <= family.MinScaleLevel)
-            return family.MinScale;
+// Every class but the warlock (LazyKeyPress.cpp, the rules in LazyKeyRules.h). `role` is "dps", "tank" or "heal" to override the role of
+// the player's spec, empty for the spec's. Returns the text to show the player when the press failed in a way worth telling (empty when
+// it cast, or when nothing was ready and the next press will try again).
+std::string LazyKeyPress(Player* player, std::string const& role);
 
-        return family.MinScale + float(level - family.MinScaleLevel) / (family.MaxScaleLevel - family.MinScaleLevel) * (family.MaxScale - family.MinScale);
-    }
+// The warlock (LazyLockPress.cpp, the rules in LazyLockRules.h). Same return value.
+std::string LazyLockPress(Player* player);
 }
-
-#endif

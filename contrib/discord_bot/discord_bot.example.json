@@ -129,6 +129,15 @@
     "cooldown_seconds": 300,
     "password_min_length": 8,
     "password_max_length": 16,
-    "success_text": "Log in to the launcher with **{email}** and the password you chose."
+    "success_text": "Log in to the launcher with **{email}** and the password you chose.",
+    "panel_url": "http://127.0.0.1:8088",
+    "panel_token": "",
+    "register": false,
+    "password_change": false,
+    "recovery": false,
+    "dm": true,
+    "password_cooldown_seconds": 60,
+    "join_forward": false,
+    "join_check_minutes": 10
   }
 }

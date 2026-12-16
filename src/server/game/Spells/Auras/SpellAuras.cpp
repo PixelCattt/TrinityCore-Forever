@@ -253,6 +253,18 @@ void AuraApplication::BuildUpdatePacket(WorldPackets::Spells::AuraInfo& auraInfo
     auraData.SpellID = aura->GetId();
     auraData.Visual = aura->GetSpellVisual();
     auraData.Flags = GetFlags();
+    // Paladin auras (Devotion, Retribution, Concentration, the resistance auras...): the 1.60 client lights a paladin aura bar
+    // button when the aura carries flag 0x2 (AFLAG_POSITIVE here), which it reads as "cast by me". Every helpful aura has that
+    // bit, so another paladin's party aura lit the matching button on our own bar. For these auras the self cast bit is worked
+    // out from the caster guid sent with this update, and 0x2 is only kept on our own. The buff icon does not use 0x2.
+    // Thanks to shenkai4257 (shenkai4257/TC-Forever 85ae24a5), narrowed here to paladin area auras.
+    if (aura->GetSpellInfo()->SpellFamilyName == SPELLFAMILY_PALADIN && aura->GetSpellInfo()->HasAreaAuraEffect())
+    {
+        if (aura->GetCasterGUID().IsUnit() && aura->GetCasterGUID() == GetTarget()->GetGUID())
+            auraData.Flags |= AFLAG_SELF_CAST;
+        else
+            auraData.Flags &= ~uint16(AFLAG_SELF_CAST | AFLAG_POSITIVE);
+    }
     if (aura->GetType() != DYNOBJ_AURA_TYPE && aura->GetMaxDuration() > 0 && !aura->GetSpellInfo()->HasAttribute(SPELL_ATTR5_DO_NOT_DISPLAY_DURATION))
         auraData.Flags |= AFLAG_DURATION;
 
@@ -1186,12 +1198,17 @@ bool Aura::CanBeSaved() const
     if (GetCasterGUID() != GetOwner()->GetGUID())
     {
         // owner == caster for area auras, check for possible bad data in DB
+        // An aura that an area-targeted spell put on each unit it hit (Mother's Milk 16468, group buffs like Arcane Brilliance) is the
+        // owner's own aura with a caster elsewhere, like any single-target debuff or buff from another unit, and survives a logout as
+        // on live. Leaving those out took Mother's Milk off on logout, so Ragged John could never milk the player (Mother's Milk 4866,
+        // _barselon_ 12-04; milkrelog-1212: a creature-cast 16468 was gone after a relog). Only area aura effects, which their caster
+        // keeps applying, stay unsaved.
         for (SpellEffectInfo const& spellEffectInfo : GetSpellInfo()->GetEffects())
         {
             if (!spellEffectInfo.IsEffect())
                 continue;
 
-            if (spellEffectInfo.IsTargetingArea() || spellEffectInfo.IsAreaAuraEffect())
+            if (spellEffectInfo.IsAreaAuraEffect())
                 return false;
         }
 

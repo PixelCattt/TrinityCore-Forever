@@ -117,7 +117,7 @@ enum ClassicDireMaulMisc
     ITEM_GORDOK_INNER_DOOR_KEY = 18268,
     ITEM_GORDOK_COURTYARD_KEY  = 18266,
 
-    // npc_j_eevee (VMaNGOS world/npc_j_eevee.cpp, not part of this folder) is summoned by the Dreadsteed ritual pedestal.
+    // J'eevee (classic_npc_j_eevee, world/classic_npc_j_eevee.cpp) is summoned by the Dreadsteed ritual pedestal.
     // The pedestal hands it the ritual player with AI()->SetGUID(playerGuid, DM_JEEVEE_GUID_PLAYER).
     DM_JEEVEE_GUID_PLAYER  = 0
 };

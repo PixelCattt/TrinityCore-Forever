@@ -8,7 +8,10 @@ quest rewards come out blank, vendor rows are dropped. This writes the missing r
     the same formula the server (Item::GetItemStatValue) and the client tooltip use;
   - equip spells that are plain stats in vanilla (crit, hit, dodge, parry, block, defense, attack power, spell damage and healing,
     mp5, resistances) as stats too, with the 70532 rating per vanilla 1% (14 crit, 10 hit, 12 dodge, 15 parry, 5 block);
-  - flags and the other modern columns from the 70532 items of the same class, subclass and slot.
+  - flags and the other modern columns from the 70532 items of the same class, subclass and slot;
+  - the sheathe type from the client's Item.db2 (read next to ItemSparse.db2), which has a row even for these items;
+  - for weapons and transmoggable armor, an item_search_name row too: the client lists transmog appearances from
+    ItemSearchName, so without one the appearance is collected but never shown.
 Other equip, use and chance-on-hit spells are listed in the report. With --effects (the client's ItemEffect, ItemXItemEffect and
 SpellEffect) they are written as item_effect / item_x_item_effect rows, except for items the client links spells to itself: those
 keep the client's spells, and a vanilla equip bonus of the same kind as a linked equip spell gives no stat.
@@ -34,6 +37,29 @@ SOCK = os.environ.get('MYSQL_SOCK', '/run/mysqld/mysqld.sock')
 TABLE_HASH_ITEM_SPARSE = 2442913102
 TABLE_HASH_ITEM_EFFECT = 1073915313
 TABLE_HASH_ITEM_X_ITEM_EFFECT = 13330255
+TABLE_HASH_ITEM_SEARCH_NAME = 428746933
+# The client fills its transmog lists from ItemSearchName: an item without a row there is collected but never listed. That holds
+# for armor too (the Judgement set was collected and never shown until its rows went out), so every item whose appearance the
+# server collects gets a row: weapons, and the armor slots CollectionMgr::CanAddAppearance accepts.
+SEARCH_NAME_COLUMNS = ['ID', 'Display', 'OverallQualityID', 'ExpansionID', 'MinFactionID', 'MinReputation', 'AllowableClass',
+                       'RequiredLevel', 'RequiredSkill', 'RequiredSkillRank', 'RequiredAbility', 'ItemLevel', 'Flags1', 'Flags2',
+                       'Flags3', 'Flags4', 'Flags5', 'AllowableRace1', 'AllowableRace2']
+INVTYPE_SHIELD, INVTYPE_HOLDABLE = 14, 23
+ITEM_CLASS_WEAPON, ITEM_CLASS_ARMOR, ITEM_SUBCLASS_ARMOR_MISCELLANEOUS = 2, 4, 0
+# Body, shield, cloak, tabard and held off-hand are collected whatever their subclass; head, shoulders, chest, waist, legs, feet,
+# wrists, hands and robe only when they are not miscellaneous armor (CollectionMgr::CanAddAppearance).
+ARMOR_ANY_SUBCLASS = {4, INVTYPE_SHIELD, 16, 19, INVTYPE_HOLDABLE}
+ARMOR_NOT_MISC = {1, 3, 5, 6, 7, 8, 9, 10, 20}
+
+
+def needs_search_name(v):
+    """Whether the client lists the item in a transmog list (vMaNGOS item_template row)."""
+    if v['class'] == ITEM_CLASS_WEAPON:
+        return True
+    if v['class'] != ITEM_CLASS_ARMOR:
+        return False
+    inv = v['inventory_type']
+    return inv in ARMOR_ANY_SUBCLASS or (inv in ARMOR_NOT_MISC and v['subclass'] != ITEM_SUBCLASS_ARMOR_MISCELLANEOUS)
 EFFECT_COLUMNS = ['ID', 'LegacySlotIndex', 'TriggerType', 'Charges', 'CoolDownMSec', 'CategoryCoolDownMSec', 'SpellCategoryID', 'SpellID',
                   'ChrSpecializationID', 'PlayerConditionID']
 
@@ -120,6 +146,9 @@ def rand_prop_points(rpp, ilvl, quality, inv, subclass):
 class Converter:
     def __init__(self, sparse_path, rpp_path, vmdb, effect_paths=None, shield_armor_path=None):
         self.sparse = itemsparse.read_sparse(sparse_path)
+        # Item.db2 next to ItemSparse.db2: the sheathe type the client expects (vMaNGOS gives 0 for some shields and off-hands)
+        item_path = os.path.join(os.path.dirname(os.path.abspath(sparse_path)), 'Item.db2')
+        self.client_sheathe = itemsparse.read_item_sheathe(item_path) if os.path.exists(item_path) else {}
         self.rpp = itemsparse.read_randproppoints(rpp_path)
         # ItemArmorShield.db2 of the client: base shield armor per item level and quality, for the bonus armor (stat 50)
         self.shield_armor = itemsparse.read_armor_shield(shield_armor_path) if shield_armor_path else None
@@ -294,7 +323,7 @@ class Converter:
             MinFactionID=v['required_reputation_faction'], RequiredSkillRank=v['required_skill_rank'], RequiredSkill=v['required_skill'],
             ItemLevel=ilvl,
             AllowableClass=self._class_mask(v['allowable_class']),
-            SheatheType=v['sheath'], Material=max(v['material'], 0), PageMaterialID=v['page_material'], Bonding=v['bonding'],
+            SheatheType=self.client_sheathe.get(id_, v['sheath']), Material=max(v['material'], 0), PageMaterialID=v['page_material'], Bonding=v['bonding'],
             DamageDamageType=v['dmg_type1'], ContainerSlots=v['container_slots'], RequiredPVPRank=v['required_honor_rank'],
             RequiredLevel=v['required_level'], InventoryType=inv, OverallQualityID=quality, AmmunitionType=v['ammo_type'],
             InstanceBound=v['map_bound'], ZoneBound1=v['area_bound'])
@@ -414,26 +443,46 @@ def generate(conv, ids, out, first_hotfix_id, first_unique_id, build, first_effe
         f.write('INSERT INTO `hotfix_data` (`Id`,`UniqueId`,`TableHash`,`RecordId`,`Status`,`VerifiedBuild`) VALUES\n')
         f.write(',\n'.join('(%d,%d,%d,%d,1,%d)' % (first_hotfix_id + k, first_unique_id + k, TABLE_HASH_ITEM_SPARSE, r['ID'], build)
                            for k, r in enumerate(rows)) + ';\n')
-        if not effects:
-            return
-        # one ItemEffect and one ItemXItemEffect record per spell, same id for both; their hotfix_data follow the item rows
-        effect_ids = ','.join(str(e['ID']) for e in effects)
-        f.write('\nDELETE FROM `item_effect` WHERE `ID` IN (%s);\n' % effect_ids)
-        f.write('INSERT INTO `item_effect` (%s) VALUES\n' % ','.join('`%s`' % c for c in EFFECT_COLUMNS + ['VerifiedBuild']))
-        f.write(',\n'.join('(' + ','.join(sql_value(e[c]) for c in EFFECT_COLUMNS) + ',%d)' % build for e in effects) + ';\n')
-        f.write('DELETE FROM `item_x_item_effect` WHERE `ID` IN (%s);\n' % effect_ids)
-        f.write('INSERT INTO `item_x_item_effect` (`ID`,`ItemEffectID`,`ItemID`,`VerifiedBuild`) VALUES\n')
-        f.write(',\n'.join('(%d,%d,%d,%d)' % (e['ID'], e['ID'], e['ItemID'], build) for e in effects) + ';\n')
-        f.write('DELETE FROM `hotfix_data` WHERE (`TableHash` = %d OR `TableHash` = %d) AND `RecordId` IN (%s);\n'
-                % (TABLE_HASH_ITEM_EFFECT, TABLE_HASH_ITEM_X_ITEM_EFFECT, effect_ids))
-        f.write('INSERT INTO `hotfix_data` (`Id`,`UniqueId`,`TableHash`,`RecordId`,`Status`,`VerifiedBuild`) VALUES\n')
         k = len(rows)
-        lines = []
-        for e in effects:
-            for table_hash in (TABLE_HASH_ITEM_EFFECT, TABLE_HASH_ITEM_X_ITEM_EFFECT):
-                lines.append('(%d,%d,%d,%d,1,%d)' % (first_hotfix_id + k, first_unique_id + k, table_hash, e['ID'], build))
-                k += 1
-        f.write(',\n'.join(lines) + ';\n')
+        if effects:
+            k = write_effects(f, effects, first_hotfix_id, first_unique_id, k, build)
+        searchable = [r for r in rows if needs_search_name(conv.vm[r['ID']])]
+        if searchable:
+            write_search_names(f, searchable, first_hotfix_id, first_unique_id, k, build)
+
+
+def write_search_names(f, rows, first_hotfix_id, first_unique_id, k, build):
+    """item_search_name rows (copied from the item_sparse columns of the same name) and their hotfix_data, Ids from k on."""
+    ids_sql = ','.join(str(r['ID']) for r in rows)
+    f.write('\nDELETE FROM `item_search_name` WHERE `ID` IN (%s);\n' % ids_sql)
+    f.write('INSERT INTO `item_search_name` (%s) VALUES\n' % ','.join('`%s`' % c for c in SEARCH_NAME_COLUMNS + ['VerifiedBuild']))
+    f.write(',\n'.join('(' + ','.join(sql_value(r[c]) for c in SEARCH_NAME_COLUMNS) + ',%d)' % build for r in rows) + ';\n')
+    f.write('DELETE FROM `hotfix_data` WHERE `TableHash` = %d AND `RecordId` IN (%s);\n' % (TABLE_HASH_ITEM_SEARCH_NAME, ids_sql))
+    f.write('INSERT INTO `hotfix_data` (`Id`,`UniqueId`,`TableHash`,`RecordId`,`Status`,`VerifiedBuild`) VALUES\n')
+    f.write(',\n'.join('(%d,%d,%d,%d,1,%d)' % (first_hotfix_id + k + n, first_unique_id + k + n, TABLE_HASH_ITEM_SEARCH_NAME, r['ID'], build)
+                       for n, r in enumerate(rows)) + ';\n')
+
+
+def write_effects(f, effects, first_hotfix_id, first_unique_id, k, build):
+    """item_effect / item_x_item_effect rows and their hotfix_data, Ids from k on; returns the next free offset."""
+    # one ItemEffect and one ItemXItemEffect record per spell, same id for both; their hotfix_data follow the item rows
+    effect_ids = ','.join(str(e['ID']) for e in effects)
+    f.write('\nDELETE FROM `item_effect` WHERE `ID` IN (%s);\n' % effect_ids)
+    f.write('INSERT INTO `item_effect` (%s) VALUES\n' % ','.join('`%s`' % c for c in EFFECT_COLUMNS + ['VerifiedBuild']))
+    f.write(',\n'.join('(' + ','.join(sql_value(e[c]) for c in EFFECT_COLUMNS) + ',%d)' % build for e in effects) + ';\n')
+    f.write('DELETE FROM `item_x_item_effect` WHERE `ID` IN (%s);\n' % effect_ids)
+    f.write('INSERT INTO `item_x_item_effect` (`ID`,`ItemEffectID`,`ItemID`,`VerifiedBuild`) VALUES\n')
+    f.write(',\n'.join('(%d,%d,%d,%d)' % (e['ID'], e['ID'], e['ItemID'], build) for e in effects) + ';\n')
+    f.write('DELETE FROM `hotfix_data` WHERE (`TableHash` = %d OR `TableHash` = %d) AND `RecordId` IN (%s);\n'
+            % (TABLE_HASH_ITEM_EFFECT, TABLE_HASH_ITEM_X_ITEM_EFFECT, effect_ids))
+    f.write('INSERT INTO `hotfix_data` (`Id`,`UniqueId`,`TableHash`,`RecordId`,`Status`,`VerifiedBuild`) VALUES\n')
+    lines = []
+    for e in effects:
+        for table_hash in (TABLE_HASH_ITEM_EFFECT, TABLE_HASH_ITEM_X_ITEM_EFFECT):
+            lines.append('(%d,%d,%d,%d,1,%d)' % (first_hotfix_id + k, first_unique_id + k, table_hash, e['ID'], build))
+            k += 1
+    f.write(',\n'.join(lines) + ';\n')
+    return k
 
 
 def main():

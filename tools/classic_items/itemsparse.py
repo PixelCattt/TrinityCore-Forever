@@ -99,6 +99,16 @@ def read_spell_auras(path):
     return out
 
 
+def read_item_sheathe(path):
+    """{item id: SheatheType} from the client's Item.db2 (fields after the ID: ClassID, SubclassID, Material, InventoryType,
+    SheatheType, ...). The client keeps the row for items whose ItemSparse row it lacks, so this is the sheathe type it expects."""
+    import os, sys
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'vmangos_loot'))
+    import wdc5
+    rows, _ = wdc5.read(path)
+    return {id_: r[4] for id_, r in rows.items()}
+
+
 def read_item_effects(effect_path, x_path):
     """{item id: [ItemEffect dict]} from ItemEffect.db2 and ItemXItemEffect.db2 (the ItemXItemEffect parent field is the item).
 

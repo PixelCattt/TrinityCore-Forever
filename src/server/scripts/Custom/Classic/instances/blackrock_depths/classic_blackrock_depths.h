@@ -90,6 +90,7 @@ enum ClassicBRDData
     BRD_FACTION_ARENA_NEUTRAL  = 15,
 
     NPC_MAGMUS                 = 9938,
+    NPC_IRONHAND_GUARDIAN      = 8982,
     NPC_EMPEROR                = 9019,
     NPC_PRINCESS               = 8929,
     NPC_HIGH_PRIESTESS         = 10076,

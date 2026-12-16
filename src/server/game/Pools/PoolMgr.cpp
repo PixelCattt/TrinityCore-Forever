@@ -323,7 +323,11 @@ void PoolGroup<T>::SpawnObject(SpawnedPoolData& spawns, uint32 limit, uint64 tri
         }
     }
 
-    // Fill the remaining slots with random selections from the rest of the candidates.
+    // Fill the remaining slots with random selections from the rest of the candidates: the equal-chanced ones only. A chanced
+    // object comes out of its roll or not at all, or a pool whose chances add up to less than 100 (a dungeon rare at 2% against
+    // a common mob) spawned its rare most of the time: three Scarlet Monastery graveyard rares in one run (Discord 12-12).
+    if (!ExplicitlyChanced.empty())
+        std::erase_if(candidates, [](PoolObject const& candidate) { return candidate.chance > 0; });
     uint32 remainingCount = count - rolledObjects.size();
     if (remainingCount > 0 && !candidates.empty())
     {

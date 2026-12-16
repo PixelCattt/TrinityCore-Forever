@@ -7,8 +7,11 @@ One bot for the whole server:
   - chat: each realm's worldserver writes its General / Trade / LookingForGroup / city channel chat to its own Chat.log
     (TrinityCore's chat_log script, enabled with a Logger in worldserver.conf); the bot posts new lines to that realm's
     Discord channel as "[General] <Name> hi guys".
-  - /register: a form for e-mail + password; the account is created with "bnetaccount create" through a worldserver's
-    Remote Access (RA), logged in with the launcher's console account.
+  - accounts, through the worldserver's Register Panel (accounts.panel_url + panel_token): /bnetregister,
+    /bnetpassword and /bnetrecover open a form; the result (login, recovery code, join code) comes as a DM.
+    No GM commands, and nothing for GM accounts.
+  - /register (only without panel_url, the old way): a form for e-mail + password; the account is created with
+    "bnetaccount create" through a worldserver's Remote Access (RA), logged in with the launcher's console account.
 
 Setup and every config key: README.md next to this file. Usage: python forever_bot.py [discord_bot.json]
 """
@@ -22,6 +25,9 @@ import socket
 import sys
 import time
 import traceback
+import urllib.error
+import urllib.parse
+import urllib.request
 
 import discord
 from discord import app_commands
@@ -71,6 +77,7 @@ def load_state():
     except (OSError, ValueError):
         STATE = {}
     STATE.setdefault('accounts', {})
+    STATE.setdefault('join', {})        # discord user id -> {'code': join code they have, 'pending': a newer one}
 
 
 def save_state():
@@ -382,7 +389,98 @@ def account_settings():
         'password_min': int(a.get('password_min_length', 8)),
         'password_max': min(int(a.get('password_max_length', 16)), 128),
         'success_text': a.get('success_text', 'Log in to the launcher with **{email}** and the password you chose.'),
+        # the Register Panel (register_panel.conf + register_panel_discord.conf in the worldserver)
+        'panel_url': (a.get('panel_url') or '').rstrip('/'),
+        'panel_token': a.get('panel_token') or '',
+        'register': bool(a.get('register', False)),
+        'password_change': bool(a.get('password_change', False)),
+        'recovery': bool(a.get('recovery', False)),
+        'dm': bool(a.get('dm', True)),
+        'password_cooldown_seconds': int(a.get('password_cooldown_seconds', 60)),
+        'join_forward': bool(a.get('join_forward', False)),
+        'join_check_minutes': max(1, int(a.get('join_check_minutes', 10))),
     }
+
+
+# ---------------------------------------------------------------- Register Panel
+
+# The panel's answer codes, for the player. The panel gives the same "credentials" answer for a wrong password, a
+# wrong code, an unknown account and a GM account, so nobody learns which accounts exist.
+PANEL_ERRORS = {
+    'name_short': 'The name is too short ({name_min} to {name_max} characters).',
+    'name_long': 'The name is too long ({name_min} to {name_max} characters).',
+    'name_chars': 'The name may only use letters, digits, dot, dash and underscore.',
+    'name_edge': 'The name must start and end with a letter or digit.',
+    'name_email': 'That is not a valid e-mail address (for example name@example.com).',
+    'name_taken': 'That name is already taken. Please choose another one.',
+    'pw_short': 'The password is too short ({pw_min} to {pw_max} characters).',
+    'pw_long': 'The password is too long ({pw_min} to {pw_max} characters).',
+    'pw_chars': 'The password may not contain spaces or special characters outside the keyboard.',
+    'pw_name': 'The password may not contain the account name.',
+    'pw_same': 'The new password is the same as the old one.',
+    'login': 'That is not a valid login (your account name, or name@{domain}).',
+    'code_format': 'A recovery code has 20 characters, like ABCDE-FGHJK-MNPQR-STVWX.',
+    'credentials': 'Account, password or code is wrong.',
+    'tries': 'Too many tries. Please wait an hour and try again.',
+    'user_limit': 'You have reached the limit of new accounts for today. Please try again tomorrow.',
+    'slow_down': 'Too many requests. Please wait a minute.',
+    'busy': 'Many accounts were made in the last hour. Please try again later.',
+    'closed': 'Sign-ups are closed right now.',
+    'off': 'This is switched off on this server.',
+    'bot_auth': 'The bot is not allowed to talk to the game server. Please tell a game master.',
+    'join_unknown': 'The server does not know that join code any more. Please ask a game master for the current one.',
+}
+_PANEL_OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))   # 127.0.0.1: never through a proxy
+_panel_info = {'at': 0, 'data': {}}
+
+
+def panel_call_sync(path, fields=None):
+    """GET (fields None) or POST to the panel; returns (http status, JSON answer). Raises OSError when it is down."""
+    a = account_settings()
+    data = urllib.parse.urlencode(fields).encode() if fields is not None else None
+    req = urllib.request.Request(a['panel_url'] + path, data=data, method='GET' if data is None else 'POST')
+    if data is not None:
+        req.add_header('Content-Type', 'application/x-www-form-urlencoded')
+        req.add_header('Authorization', 'Bearer ' + a['panel_token'])
+    try:
+        with _PANEL_OPENER.open(req, timeout=20) as r:
+            status, body = r.status, r.read()
+    except urllib.error.HTTPError as e:
+        status, body = e.code, e.read()
+    try:
+        return status, json.loads(body.decode('utf-8'))
+    except ValueError:
+        return status, {}
+
+
+async def panel_call(path, fields=None):
+    return await asyncio.to_thread(panel_call_sync, path, fields)
+
+
+async def panel_info():
+    """/api/info, kept for a minute: limits for the messages, the server's title."""
+    if time.time() - _panel_info['at'] > 60:
+        try:
+            status, info = await panel_call('/api/info')
+            if status == 200 and info:
+                _panel_info.update(at=time.time(), data=info)
+        except OSError:
+            pass
+    return _panel_info['data']
+
+
+def panel_error_text(code, info):
+    text = PANEL_ERRORS.get(code)
+    if not text:
+        return 'That did not work (%s). Please tell a game master.' % (code or 'no answer')
+    return text.format(name_min=info.get('name', {}).get('min', 3), name_max=info.get('name', {}).get('max', 32),
+                       pw_min=info.get('password', {}).get('min', 8), pw_max=info.get('password', {}).get('max', 64),
+                       domain=info.get('domain', 'local'))
+
+
+def panel_on():
+    a = account_settings()
+    return bool(a['panel_url'] and a['panel_token'])
 
 
 # ---------------------------------------------------------------- the bot
@@ -412,6 +510,7 @@ class ForeverBot(discord.Client):
         self.chat_queue = {}            # discord channel id -> lines waiting to be posted
         self.started = False
         self.last_register = {}         # discord user id -> time of the last /register try
+        self.last_password = {}         # discord user id -> time of the last /bnetpassword or /bnetrecover try
         self.register_lock = asyncio.Lock()
         self.ra_error = None
         self.db_error = None
@@ -420,6 +519,8 @@ class ForeverBot(discord.Client):
     # ------------------------------------------------ startup / shutdown
 
     async def setup_hook(self):
+        if panel_on() and account_settings()['join_forward']:
+            self.add_view(JoinCodeView(self))     # the buttons in older DMs keep working after a restart
         guild_id = channel_id(CFG.get('guild_id'))
         if guild_id:
             # guild commands appear at once; global ones can take up to an hour
@@ -438,6 +539,8 @@ class ForeverBot(discord.Client):
         self.loop.create_task(self.guard(self.status_loop))
         if self.tails:
             self.loop.create_task(self.guard(self.chat_loop))
+        if panel_on() and account_settings()['join_forward']:
+            self.loop.create_task(self.guard(self.join_loop))
         if self.lfg:
             self.loop.create_task(self.guard(self.lfg_loop))
             log.info('LFG posts: %s', ', '.join('%s -> #%s' % (r['name'], r['lfg_channel_id']) for r, _ in self.lfg))
@@ -798,7 +901,47 @@ class ForeverBot(discord.Client):
         async def status(interaction: discord.Interaction):
             await interaction.response.send_message(embed=bot.board_embed(), ephemeral=True)
 
-        if not account_settings()['enabled']:
+        a = account_settings()
+        if not a['enabled']:
+            return
+
+        if panel_on():
+            if a['register']:
+                @self.tree.command(name='bnetregister', description='Create a game account (opens a private form)')
+                async def bnetregister(interaction: discord.Interaction):
+                    problem = bot.register_problem(interaction)
+                    if problem:
+                        await interaction.response.send_message(problem, ephemeral=True)
+                        return
+                    await interaction.response.send_modal(BnetRegisterModal(bot))
+
+            if a['password_change']:
+                @self.tree.command(name='bnetpassword', description='Change the password of your game account')
+                async def bnetpassword(interaction: discord.Interaction):
+                    problem = bot.password_problem(interaction)
+                    if problem:
+                        await interaction.response.send_message(problem, ephemeral=True)
+                        return
+                    await interaction.response.send_modal(BnetPasswordModal(bot, False))
+
+            if a['join_forward']:
+                @self.tree.command(name='bnetjoincode', description='Show the current join code for the launcher')
+                async def bnetjoincode(interaction: discord.Interaction):
+                    problem = bot.access_problem(interaction)
+                    if problem:
+                        await interaction.response.send_message(problem, ephemeral=True)
+                        return
+                    await interaction.response.defer(ephemeral=True, thinking=True)
+                    await interaction.followup.send(await bot.join_code_text(interaction.user.id), ephemeral=True)
+
+            if a['recovery']:
+                @self.tree.command(name='bnetrecover', description='Forgot your password? Set a new one with your recovery code')
+                async def bnetrecover(interaction: discord.Interaction):
+                    problem = bot.password_problem(interaction)
+                    if problem:
+                        await interaction.response.send_message(problem, ephemeral=True)
+                        return
+                    await interaction.response.send_modal(BnetPasswordModal(bot, True))
             return
 
         @self.tree.command(name='register', description='Create a game account')
@@ -809,14 +952,32 @@ class ForeverBot(discord.Client):
                 return
             await interaction.response.send_modal(RegisterModal(bot))
 
+    def access_problem(self, interaction):
+        """Channel and role: the same for every account command."""
+        a = account_settings()
+        if a['channel_id'] and interaction.channel_id != a['channel_id']:
+            return 'Please use this command in <#%d>.' % a['channel_id']
+        if a['required_role_id'] and not any(r.id == a['required_role_id'] for r in getattr(interaction.user, 'roles', [])):
+            return 'You need the <@&%d> role to use this command.' % a['required_role_id']
+        return None
+
+    def password_problem(self, interaction):
+        """Why this Discord user may not change or reset a password (now), or None."""
+        problem = self.access_problem(interaction)
+        if problem:
+            return problem
+        wait = self.last_password.get(interaction.user.id, 0) + account_settings()['password_cooldown_seconds'] - time.time()
+        if wait > 0:
+            return 'Please wait %d seconds before trying again.' % (wait + 1)
+        return None
+
     def register_problem(self, interaction):
         """Why this Discord user may not create an account (now), or None."""
         a = account_settings()
         user = interaction.user
-        if a['channel_id'] and interaction.channel_id != a['channel_id']:
-            return 'Please use this command in <#%d>.' % a['channel_id']
-        if a['required_role_id'] and not any(r.id == a['required_role_id'] for r in getattr(user, 'roles', [])):
-            return 'You need the <@&%d> role to create an account.' % a['required_role_id']
+        problem = self.access_problem(interaction)
+        if problem:
+            return problem
         age_days = (discord.utils.utcnow() - user.created_at).total_seconds() / 86400
         if age_days < a['min_discord_account_age_days']:
             return 'Your Discord account is too new to create a game account here.'
@@ -874,6 +1035,228 @@ class ForeverBot(discord.Client):
             await self.send(logch, '📝 %s (`%d`) created account **%s**' % (interaction.user.mention, interaction.user.id,
                                                                         discord_safe(email)))
         return '✅ Account created!\n' + a['success_text'].format(email=discord_safe(email))
+
+
+    async def join_loop(self):
+        while True:
+            await asyncio.sleep(account_settings()['join_check_minutes'] * 60)
+            await self.check_join_codes()
+
+    async def check_join_codes(self):
+        """Asks the panel about every join code the bot handed out. When one was replaced (an update, a new address),
+        its players get a DM with a button that shows the new code. Nobody is told twice about the same code."""
+        by_code = {}
+        for uid, entry in STATE.setdefault('join', {}).items():
+            if entry.get('code'):
+                by_code.setdefault(entry['code'], []).append(uid)
+        changed, told = False, 0
+        for code, users in by_code.items():
+            try:
+                _, answer = await panel_call('/api/joincode', {'code': code})
+            except OSError:
+                return                      # the server is down: the next round asks again
+            if not (answer.get('ok') and answer.get('state') == 'new' and answer.get('joinCode')):
+                continue
+            new = answer['joinCode']
+            server = discord_safe(answer.get('server') or CFG.get('server_name', 'Forever'))
+            for uid in users:
+                entry = STATE['join'][uid]
+                if entry.get('pending') == new:
+                    continue
+                entry['pending'] = new
+                changed = True
+                try:
+                    user = self.get_user(int(uid)) or await self.fetch_user(int(uid))
+                    await user.send('🔄 The join code for **%s** has changed (for example after an update). '
+                                    'Press the button to see the new one, or use /bnetjoincode.' % server, view=JoinCodeView(self))
+                    told += 1
+                except discord.HTTPException as e:
+                    log.info('join code: no DM to %s (%s); /bnetjoincode still shows it', uid, e)
+        if changed:
+            save_state()
+        if told:
+            log.info('join code: told %d player(s) about a new code', told)
+
+    async def join_code_text(self, user_id):
+        """The current join code for this player: taken from the panel, so a newer code is accepted here."""
+        entry = STATE.setdefault('join', {}).get(str(user_id))
+        if not entry or not entry.get('code'):
+            return 'I have no join code for you. You get one with /bnetregister, or from a game master.'
+        try:
+            _, answer = await panel_call('/api/joincode', {'code': entry['code']})
+        except OSError:
+            return 'The game server is offline right now. Please try again later.'
+        if answer.get('ok') and answer.get('state') == 'new' and answer.get('joinCode'):
+            entry['code'], entry['pending'] = answer['joinCode'], ''
+            save_state()
+            return ('✅ New join code: `%s`\nIn the launcher: Multiplayer > Join a friend, paste it and press Join. '
+                    '(The join script from the register page asks for it by itself.)' % answer['joinCode'])
+        if answer.get('ok') and answer.get('state') == 'current':
+            entry['pending'] = ''
+            save_state()
+            return 'Your join code is still the current one: `%s`' % entry['code']
+        return '❌ ' + panel_error_text(answer.get('error'), {})
+
+    async def panel_register(self, interaction, name, password):
+        """Creates the account through the panel; returns (text for the reply, text for the DM or None)."""
+        a = account_settings()
+        info = await panel_info()
+        async with self.register_lock:
+            # the same user sending the form twice at once
+            if a['max_per_user'] > 0 and len(STATE['accounts'].get(str(interaction.user.id), [])) >= a['max_per_user']:
+                return 'You already created an account.', None
+            self.last_register[interaction.user.id] = time.time()
+            try:
+                status, answer = await panel_call('/api/register', {
+                    'discord': str(interaction.user.id), 'name': name, 'password': password})
+            except OSError as e:
+                log.error('/bnetregister: panel not reachable: %s', e)
+                return 'The game server is offline, so no account can be created right now. Please try again later.', None
+            if not answer.get('ok'):
+                if answer.get('error') not in PANEL_ERRORS:
+                    log.error('/bnetregister: panel answered %s %s', status, answer.get('error'))
+                return '❌ ' + panel_error_text(answer.get('error'), info), None
+            login, full = answer.get('login', name), answer.get('fullLogin', name)
+            STATE['accounts'].setdefault(str(interaction.user.id), []).append(
+                {'email': full, 'discord': str(interaction.user), 'created': int(time.time())})
+            if answer.get('joinCode'):
+                STATE.setdefault('join', {})[str(interaction.user.id)] = {'code': answer['joinCode'], 'pending': ''}
+            save_state()
+        log.info('/bnetregister: %s created %s', interaction.user, full)
+        logch = await self.channel(a['log_channel_id'])
+        if logch:
+            await self.send(logch, '📝 %s (`%d`) created account **%s**' % (interaction.user.mention, interaction.user.id,
+                                                                        discord_safe(full)))
+        lines = ['✅ **Your game account is ready.**', '',
+                 'Server: **%s**' % discord_safe(info.get('title') or info.get('realm') or CFG.get('server_name', 'Forever')),
+                 'Login: **%s** (or %s)' % (discord_safe(login), discord_safe(full)),
+                 'Password: the one you just chose (not shown here)']
+        lines += account_extras(answer)
+        return '✅ Account **%s** created.' % discord_safe(login), '\n'.join(lines)
+
+    async def panel_password(self, interaction, login, secret, password, with_code):
+        """Changes or resets a password through the panel; returns (reply text, DM text or None)."""
+        info = await panel_info()
+        self.last_password[interaction.user.id] = time.time()
+        fields = {'discord': str(interaction.user.id), 'login': login, 'password': password}
+        fields['code' if with_code else 'old'] = secret
+        command = '/bnetrecover' if with_code else '/bnetpassword'
+        try:
+            status, answer = await panel_call('/api/recover' if with_code else '/api/password', fields)
+        except OSError as e:
+            log.error('%s: panel not reachable: %s', command, e)
+            return 'The game server is offline right now. Please try again later.', None
+        if not answer.get('ok'):
+            if answer.get('error') not in PANEL_ERRORS:
+                log.error('%s: panel answered %s %s', command, status, answer.get('error'))
+            return '❌ ' + panel_error_text(answer.get('error'), info), None
+        log.info('%s: %s changed the password of %s', command, interaction.user, answer.get('login'))
+        lines = ['🔑 **Your new password is set.**', '',
+                 'Server: **%s**' % discord_safe(info.get('title') or info.get('realm') or CFG.get('server_name', 'Forever')),
+                 'Login: **%s**' % discord_safe(answer.get('login', login))]
+        lines += account_extras(answer)
+        return '✅ Password changed for **%s**.' % discord_safe(answer.get('login', login)), '\n'.join(lines)
+
+    async def deliver(self, interaction, reply, dm_text):
+        """The short reply in the channel (only the user sees it), the details by DM; in the reply when DMs are closed."""
+        if dm_text and account_settings()['dm']:
+            try:
+                await interaction.user.send(dm_text)
+                await interaction.followup.send(reply + '\nI sent you the details by DM.', ephemeral=True)
+                return
+            except discord.HTTPException:
+                dm_text += '\n\n*Your DMs are closed, so the details are here. Only you see this message: note the code now.*'
+        await interaction.followup.send(dm_text or reply, ephemeral=True)
+
+
+def account_extras(answer):
+    """The recovery code and join code lines of a DM."""
+    lines = []
+    if answer.get('recoveryCode'):
+        lines += ['', 'Recovery code: `%s`' % answer['recoveryCode'],
+                  'Keep it safe. With it you (or anyone who has it) can set a new password with /bnetrecover. '
+                  'Every password change gives a new code; the old one stops working.']
+    if answer.get('joinCode'):
+        lines += ['', 'Join code for the launcher: `%s`' % answer['joinCode']]
+    return lines
+
+
+class JoinCodeView(discord.ui.View):
+    """The button under a "join code changed" DM. Persistent: it works in old DMs after the bot restarts."""
+
+    def __init__(self, bot):
+        super().__init__(timeout=None)
+        self.bot = bot
+
+    @discord.ui.button(label='Show the new join code', style=discord.ButtonStyle.primary, custom_id='forever:joincode')
+    async def show(self, interaction: discord.Interaction, button: discord.ui.Button):
+        await interaction.response.defer(ephemeral=True, thinking=True)
+        await interaction.followup.send(await self.bot.join_code_text(interaction.user.id), ephemeral=True)
+
+
+class BnetRegisterModal(discord.ui.Modal, title='Create a game account'):
+    name = discord.ui.TextInput(label='Account name', placeholder='letters, digits, . - _', min_length=1, max_length=64)
+    password = discord.ui.TextInput(label='Password', placeholder='only you can see this form', min_length=1, max_length=128)
+    confirm = discord.ui.TextInput(label='Password again', min_length=1, max_length=128)
+
+    def __init__(self, bot):
+        super().__init__()
+        self.bot = bot
+
+    async def on_submit(self, interaction: discord.Interaction):
+        await interaction.response.defer(ephemeral=True, thinking=True)
+        if self.password.value != self.confirm.value:
+            await interaction.followup.send('The two passwords are not the same. Please try again.', ephemeral=True)
+            return
+        problem = self.bot.register_problem(interaction)
+        if problem:
+            await interaction.followup.send(problem, ephemeral=True)
+            return
+        reply, dm_text = await self.bot.panel_register(interaction, self.name.value.strip(), self.password.value)
+        await self.bot.deliver(interaction, reply, dm_text)
+
+    async def on_error(self, interaction: discord.Interaction, error: Exception):
+        await modal_error(interaction, '/bnetregister', error)
+
+
+class BnetPasswordModal(discord.ui.Modal):
+    login = discord.ui.TextInput(label='Account name', placeholder='name or name@domain', min_length=1, max_length=320)
+    secret = discord.ui.TextInput(label='Old password', min_length=1, max_length=128)
+    password = discord.ui.TextInput(label='New password', placeholder='only you can see this form', min_length=1, max_length=128)
+    confirm = discord.ui.TextInput(label='New password again', min_length=1, max_length=128)
+
+    def __init__(self, bot, with_code):
+        super().__init__(title='Reset your password' if with_code else 'Change your password')
+        self.bot = bot
+        self.with_code = with_code
+        if with_code:
+            self.secret.label = 'Recovery code'
+            self.secret.placeholder = 'ABCDE-FGHJK-MNPQR-STVWX'
+            self.secret.max_length = 40
+
+    async def on_submit(self, interaction: discord.Interaction):
+        await interaction.response.defer(ephemeral=True, thinking=True)
+        if self.password.value != self.confirm.value:
+            await interaction.followup.send('The two new passwords are not the same. Please try again.', ephemeral=True)
+            return
+        problem = self.bot.password_problem(interaction)
+        if problem:
+            await interaction.followup.send(problem, ephemeral=True)
+            return
+        reply, dm_text = await self.bot.panel_password(interaction, self.login.value.strip(), self.secret.value.strip(),
+                                                       self.password.value, self.with_code)
+        await self.bot.deliver(interaction, reply, dm_text)
+
+    async def on_error(self, interaction: discord.Interaction, error: Exception):
+        await modal_error(interaction, '/bnetrecover' if self.with_code else '/bnetpassword', error)
+
+
+async def modal_error(interaction, command, error):
+    log.error('%s form: %s', command, ''.join(traceback.format_exception(error)))
+    try:
+        await interaction.followup.send('Something went wrong. Please tell a game master.', ephemeral=True)
+    except discord.DiscordException:
+        pass
 
 
 class RegisterModal(discord.ui.Modal, title='Create a game account'):

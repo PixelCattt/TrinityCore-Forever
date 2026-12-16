@@ -84,7 +84,8 @@ enum ClassicKroldokSpells : uint32
     SPELL_KDS_KNOCKDOWN = 11428,        // Grox
     SPELL_KDS_BLOODLUST = 21049,        // Grox
     SPELL_KDS_STRIKE = 12057,           // Zarmok, Ashka
-    SPELL_KDS_RENDING_WHIRL = 1280011,  // Zarmok: damage and a bleed around him
+    SPELL_KDS_RENDING_WHIRL = 1296130,  // Zarmok: charges his target, then Rending Whirl (1280011, damage and a bleed
+                                        // around him) on arrival; live logs show both, one each time
     SPELL_KDS_ZARMOK_ENRAGE = 8599,
     SPELL_KDS_BATTLE_SHOUT = 9128,      // Ashka
     SPELL_KDS_COMMAND_KILL = 1282076,   // Ashka: live dummy, the wolves' attack is ours
@@ -227,12 +228,13 @@ struct classic_boss_kds_grox : public KdsTimedBossAI
         { SPELL_KDS_BLOODLUST, false, 15s, 45s, 50s } }) { }
 };
 
-// Twilight Commander Zarmok: Strike on the tank, Rending Whirl (damage and a bleed around him), and Enrage when he gets low.
+// Twilight Commander Zarmok: Strike on the tank, Rending Whirl (a charge, then damage and a bleed around him), and Enrage
+// when he gets low.
 struct classic_boss_kds_zarmok : public KdsTimedBossAI
 {
     classic_boss_kds_zarmok(Creature* creature) : KdsTimedBossAI(creature, {
         { SPELL_KDS_STRIKE, true, 6s, 30s, 35s },
-        { SPELL_KDS_RENDING_WHIRL, false, 15s, 35s, 40s } }) { }
+        { SPELL_KDS_RENDING_WHIRL, true, 15s, 35s, 40s } }) { }
 
     void Reset() override
     {

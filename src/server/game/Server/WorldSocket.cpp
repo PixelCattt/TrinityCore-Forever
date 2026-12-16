@@ -69,7 +69,7 @@ std::array<uint8, 32> const WorldSocket::EncryptionKeySeed = { 0x71, 0xC9, 0xED,
 
 WorldSocket::WorldSocket(Trinity::Net::IoContextTcpSocket&& socket) : BaseSocket(std::move(socket)),
     _type(CONNECTION_TYPE_REALM), _key(0), _serverChallenge(), _sessionKey(), _encryptKey(), _overSpeedPings(0),
-    _worldSession(nullptr), _authed(false), _canRequestHotfixes(true), _clientBuild(0), _authDeadline(TimePoint::max()), _headerBuffer(sizeof(IncomingPacketHeader)), _sendBufferSize(4096), _compressionStream(nullptr)
+    _worldSession(nullptr), _authed(false), _encryptAckState(0), _canRequestHotfixes(true), _clientBuild(0), _authDeadline(TimePoint::max()), _headerBuffer(sizeof(IncomingPacketHeader)), _sendBufferSize(4096), _compressionStream(nullptr)
 {
 }
 
@@ -974,6 +974,7 @@ void WorldSocket::LoadSessionPermissionsCallback(PreparedQueryResult result)
 
 void WorldSocket::SendEnterEncryptedMode()
 {
+    _encryptAckState = 1;
     WorldPackets::Auth::EnterEncryptedMode enterEncryptedMode(_encryptKey, true);
     // Classic (1.60+) clients pick the Ed25519 public key used to verify this packet by RegionGroup
     enterEncryptedMode.RegionGroup = sConfigMgr->GetIntDefault("Network.EnterEncryptedModeRegionGroup", 8);
@@ -1060,6 +1061,7 @@ void WorldSocket::HandleAuthContinuedSessionCallback(WorldPackets::Auth::AuthCon
     // only first 32 bytes of the hmac are used
     memcpy(_encryptKey.data(), encryptKeyGen.GetDigest().data(), 32);
 
+    _encryptAckState = 1;
     WorldPackets::Auth::EnterEncryptedMode enterEncryptedMode(_encryptKey, true);
     // Classic (1.60+) clients pick the Ed25519 public key used to verify this packet by RegionGroup
     enterEncryptedMode.RegionGroup = sConfigMgr->GetIntDefault("Network.EnterEncryptedModeRegionGroup", 8);
@@ -1152,6 +1154,15 @@ WorldSocket::ReadDataHandlerResult WorldSocket::HandleConnectToFailed(WorldPacke
 WorldSocket::ReadDataHandlerResult WorldSocket::HandleEnterEncryptedModeAck()
 {
     LogOpcodeText(CMSG_ENTER_ENCRYPTED_MODE_ACK);
+
+    // TrinityCore 8e791d03e: only one ack, and only after this connection was sent SMSG_ENTER_ENCRYPTED_MODE (after auth).
+    // An ack before auth added a null session to the world; a second one added the session twice.
+    uint8 expected = 1;
+    if (!_encryptAckState.compare_exchange_strong(expected, 2))
+    {
+        TC_LOG_ERROR("network", "WorldSocket::ReadDataHandler: received unexpected CMSG_ENTER_ENCRYPTED_MODE_ACK from {}", GetRemoteIpAddress());
+        return ReadDataHandlerResult::Error;
+    }
 
     _authCrypt.Init(_encryptKey);
     if (_type == CONNECTION_TYPE_REALM)

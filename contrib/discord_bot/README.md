@@ -8,7 +8,7 @@ One bot for the whole server. It does three things:
 | **Realm chat** | Each realm's General, Trade, LookingForGroup and LocalDefense chat in that realm's own Discord channel, with the faction: `[H] [General] <Thrall> hi guys`. |
 | **Discord ↔ game** | Players are in an in-game **Discord** channel (`/leave Discord` to opt out, `/join Discord` to come back). Messages written in the realm's Discord chat channel appear there as `[Discord] [Name]: text` (plain text only: no images, embeds or reactions); what players type in it appears in Discord. |
 | **LFG posts** | Every Group Finder listing becomes one post in the realm's LFG channel (e.g. `#lfg-normal`): the dungeon, the title and comment, and the members with level, class and roles (🛡️ tank, ➕ healer, 🗡️ damage). It is updated as people join or leave and removed when the group delists. |
-| **`/register`** | A form for an e-mail and password. The bot creates the game account, which works on every realm. |
+| **Accounts** | `/bnetregister`, `/bnetpassword`, `/bnetrecover`: private forms to create an account, change its password, or set a new one with the recovery code. The bot sends the login, the recovery code and the join code by DM. Runs through the worldserver's Register Panel; no GM commands, nothing for GM accounts. Without the panel: the older `/register` (e-mail + password through RA). |
 
 Also available: `/status`, which shows the status board to whoever asks (only they see it).
 
@@ -226,7 +226,11 @@ Restart the launcher. The **Local server** tab then shows a **Discord bot** row 
 ### What users do
 
 - `/status`: the status board, visible only to the person who asked.
-- `/register`: opens a form with **E-mail**, **Password** and **Password again**. Only the person filling it in sees the form and the answer. The e-mail is the login name, so it doesn't have to be a real address, but it must look like one (`name@example.com`). The password must be 8–16 characters (configurable): letters, digits and symbols, no spaces or quotes.
+- `/bnetregister` (with the Register Panel): opens a form with **Account name**, **Password** and **Password again**. The reply says the account is ready; the details come by DM: server, login (`name` or `name@local`), the **recovery code** and, if the server shows one, the launcher join code. The password itself is never sent back. If the player's DMs are closed, the details appear in the private reply instead.
+- `/bnetpassword`: **Account name**, **Old password**, **New password** twice. Gives a new recovery code (the old one stops working).
+- `/bnetrecover`: **Account name**, **Recovery code**, **New password** twice. For a forgotten password.
+- `/bnetjoincode`: shows the current launcher join code. When the server's code changes (an update, a new address), players who signed up with `/bnetregister` also get a DM with a **Show the new join code** button.
+- `/register` (only without the Register Panel): opens a form with **E-mail**, **Password** and **Password again**. Only the person filling it in sees the form and the answer. The e-mail is the login name, so it doesn't have to be a real address, but it must look like one (`name@example.com`). The password must be 8–16 characters (configurable): letters, digits and symbols, no spaces or quotes.
 
 ---
 
@@ -322,6 +326,20 @@ Without a `db` section the board leaves the faction line out. Needs the `pymysql
 | `password_min_length` / `password_max_length` | `8` / `16` | Allowed password length (max 128; the game account part is cut to 16 by the server, so 16 keeps it simple). |
 | `success_text` | `Log in to the launcher with **{email}** …` | Shown after a successful registration. `{email}` = the new login. |
 
+**Register Panel** (`/bnetregister`, `/bnetpassword`, `/bnetrecover`). Setting `panel_url` and `panel_token` switches the account commands to the panel; `/register` is then not offered.
+
+| Key | Default | Meaning |
+|---|---|---|
+| `panel_url` | `""` | Where the worldserver's Register Panel listens, e.g. `http://127.0.0.1:8088` (`RegisterPanel.Port`). |
+| `panel_token` | `""` | The same secret as `RegisterPanel.Discord.Token` in the worldserver's `register_panel_discord.conf` (at least 32 characters). |
+| `register` / `password_change` / `recovery` | `false` | Offer `/bnetregister` / `/bnetpassword` / `/bnetrecover`. The worldserver has its own switches too (`RegisterPanel.Discord.*.Enable`); both must be on. |
+| `dm` | `true` | Send the details (login, recovery code, join code) by DM. `false` = only in the private reply. |
+| `password_cooldown_seconds` | `60` | Wait between two `/bnetpassword` or `/bnetrecover` tries by the same user. |
+| `join_forward` | `false` | `/bnetjoincode` and the DM when the join code changes. The worldserver decides which old codes it still forwards (`RegisterPanel.JoinCode.*`). |
+| `join_check_minutes` | `10` | How often the bot asks the panel whether the join codes it handed out were replaced. |
+
+`channel_id`, `required_role_id`, `log_channel_id`, `max_per_user`, `min_discord_account_age_days` and `cooldown_seconds` work for `/bnetregister` as for `/register`; channel and role also for the other two. The hard limits per Discord user (accounts per day, password tries per hour, calls per minute) are set in the worldserver's `register_panel_discord.conf`: the bot can not get past them. Password and code tries per account are counted together with the web page.
+
 To let someone register again (they forgot the e-mail, or you deleted their account), stop the bot, remove their entry from `"accounts"` in `discord_bot_state.json`, and start it again.
 
 ---
@@ -350,6 +368,7 @@ The bot's console (or the launcher-started console window, minimized) prints eve
 ## 11. Security notes
 
 - The **token** controls your bot. Keep `discord_bot.json` private (it is git-ignored). If the token leaks, reset it in the Developer Portal.
+- Register Panel commands: the bot calls the panel with `panel_token` from an address in `RegisterPanel.Discord.AllowedIPs` (127.0.0.1 by default). Passwords and codes are not stored or logged by the bot or the panel. GM accounts are always refused through Discord. The recovery code in the DM stays in Discord: whoever gets into the player's Discord account could use it, so tell players to delete the DM after noting the code, or set `dm` to `false`.
 - `/register` passwords go from Discord to the bot, then over a local RA connection (127.0.0.1) to the worldserver. They are **not** stored or logged by the bot. The Discord form doesn't hide the characters while typing, but only the person filling it in can see it.
 - The e-mail and password are checked (letters, digits and symbols only; no spaces or quotes) before they are sent to the console, so nobody can slip a second console command in.
 - In-game chat is shown as plain text in Discord: markdown is escaped, and `@everyone`, `@here`, user and role pings can't trigger.

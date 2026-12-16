@@ -254,6 +254,7 @@ public:
         std::list<ObjectGuid> m_burningSpirits;
 
         ObjectGuid m_uiMagmusGUID;
+        GuidVector m_ironhandGuardians;
 
         ObjectGuid m_uiRocknotGUID;
         ObjectGuid m_uiNagmaraGUID;
@@ -442,6 +443,11 @@ public:
                     break;
                 case NPC_MAGMUS:
                     m_uiMagmusGUID = creature->GetGUID();
+                    break;
+                case NPC_IRONHAND_GUARDIAN:
+                    m_ironhandGuardians.push_back(creature->GetGUID());
+                    if (GetData(TYPE_IRON_HALL) == DONE)
+                        StopIronhandGuardian(creature, true);
                     break;
                 // Arena Crowd
                 case NPC_ARENA_SPECTATOR:
@@ -948,12 +954,14 @@ public:
                         case FAIL:
                             DoOpenDoor(m_uiGoGolemNGUID);
                             DoOpenDoor(m_uiGoGolemSGUID);
+                            StopIronhandGuardians(false);
                             break;
                         case DONE:
                             DoOpenDoor(m_uiGoGolemNGUID);
                             DoOpenDoor(m_uiGoGolemSGUID);
                             DoOpenDoor(m_uiGoThroneGUID);
                             ReplacePrincessIfPossible();
+                            StopIronhandGuardians(true);
                             break;
                     }
                     m_auiEncounter[TYPE_IRON_HALL] = data;
@@ -1104,6 +1112,29 @@ public:
 
             if (data == DONE)
                 SaveEncounterData();
+        }
+
+        // Ironhand Guardians (8982, SmartAI: Gout of Flame while in combat) can't be targeted or killed, so once they are in combat
+        // nothing ends it while players stay near: after Magmus died the group stayed in combat for good (Discord 12-05 _barselon_).
+        // They are part of Magmus' fight: when he dies they stop for good, when he resets they leave combat with him.
+        void StopIronhandGuardian(Creature* guardian, bool forGood)
+        {
+            if (!guardian->IsAlive())
+                return;
+            if (forGood)
+            {
+                guardian->SetReactState(REACT_PASSIVE);
+                guardian->SetImmuneToPC(true);
+            }
+            if (guardian->IsInCombat() && guardian->IsAIEnabled())
+                guardian->AI()->EnterEvadeMode(EvadeReason::Other);
+        }
+
+        void StopIronhandGuardians(bool forGood)
+        {
+            for (ObjectGuid const& guid : m_ironhandGuardians)
+                if (Creature* guardian = instance->GetCreature(guid))
+                    StopIronhandGuardian(guardian, forGood);
         }
 
         uint32 GetData(uint32 type) const override

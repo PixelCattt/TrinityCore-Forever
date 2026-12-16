@@ -16,6 +16,8 @@
  */
 
 // Classic 1.60 port of VMaNGOS src/scripts/eastern_kingdoms/eastern_plaguelands/stratholme/boss_nerubenkan.cpp (ScriptDev2 lineage, GPL-2)
+// Scarabs as on live 1.60 combat logs: Crypt Scarabs (16795, 1.5 s cast, 8 short-lived scarabs) about every 3 s, Raise
+// Undead Scarab (17235) about once or twice a fight; the VMaNGOS version spawned them by hand with no cast.
 
 #include "ScriptMgr.h"
 #include "Creature.h"
@@ -35,9 +37,7 @@ enum ClassicNerubenkan : uint32
     SPELL_ENCASINGWEBS          = 4962,
     SPELL_PIERCEARMOR           = 6016,
     SPELL_RAISEUNDEADSCARAB     = 17235,
-
-    NPC_CRYPT_SCARAB            = 10577,
-    NPC_UNDEAD_SCARAB           = 10876
+    SPELL_CRYPT_SCARABS         = 16795
 };
 }
 
@@ -48,6 +48,7 @@ struct classic_boss_nerubenkan : public ScriptedAI
     uint32 EncasingWebs_Timer = 0;
     uint32 PierceArmor_Timer = 0;
     uint32 RaiseUndeadScarab_Timer = 0;
+    uint32 CryptScarabs_Timer = 0;
 
     ObjectGuid WebbedPlayerGuid;
     float WebbedPlayerAggro = 0.0f;
@@ -56,50 +57,17 @@ struct classic_boss_nerubenkan : public ScriptedAI
     {
         EncasingWebs_Timer = 7000;
         PierceArmor_Timer = 15000;
-        RaiseUndeadScarab_Timer = 3000;
+        RaiseUndeadScarab_Timer = urand(8000, 12000);
+        CryptScarabs_Timer = 3000;
 
         WebbedPlayerGuid.Clear();
         WebbedPlayerAggro = 0;
     }
 
-    // VMaNGOS DoSpawnCreature(entry, dist, type, despawn): summon at a random point within dist
-    Creature* SpawnScarab(uint32 entry)
+    void JustSummoned(Creature* summon) override
     {
-        return me->SummonCreature(entry, me->GetRandomPoint(me->GetPosition(), 10.0f), TEMPSUMMON_TIMED_DESPAWN_OUT_OF_COMBAT, 10000ms);
-    }
-
-    void RaiseUndeadScarab(Unit* victim, bool crypt)
-    {
-        if (crypt)
-        {
-            int amount = 0;
-            switch (urand(0, 2))
-            {
-                case 0:
-                    amount = 4;
-                    break;
-                case 1:
-                    amount = 6;
-                    break;
-                case 2:
-                    amount = 8;
-                    break;
-                default:
-                    break;
-            }
-            for (int i = 0; i < amount; i++)
-            {
-                if (Creature* summoned = SpawnScarab(NPC_CRYPT_SCARAB))
-                    if (summoned->AI())
-                        summoned->AI()->AttackStart(victim);
-            }
-        }
-        else
-        {
-            if (Creature* summoned = SpawnScarab(NPC_UNDEAD_SCARAB))
-                if (summoned->AI())
-                    summoned->AI()->AttackStart(victim);
-        }
+        if (Unit* target = SelectTarget(SelectTargetMethod::Random, 0))
+            summon->AI()->AttackStart(target);
     }
 
     void JustDied(Unit* /*killer*/) override
@@ -111,6 +79,9 @@ struct classic_boss_nerubenkan : public ScriptedAI
     void UpdateAI(uint32 diff) override
     {
         if (!UpdateVictim())
+            return;
+
+        if (me->HasUnitState(UNIT_STATE_CASTING))
             return;
 
         if (!WebbedPlayerGuid.IsEmpty())
@@ -160,14 +131,23 @@ struct classic_boss_nerubenkan : public ScriptedAI
         //RaiseUndeadScarab
         if (RaiseUndeadScarab_Timer < diff)
         {
-            if (Unit* target = SelectTarget(SelectTargetMethod::Random, 0))
+            if (DoCastSelf(SPELL_RAISEUNDEADSCARAB) == SPELL_CAST_OK)
             {
-                RaiseUndeadScarab(target, (urand(0, 1) != 0));
-                RaiseUndeadScarab_Timer = urand(6000, 10000);
+                RaiseUndeadScarab_Timer = urand(15000, 25000);
+                return;
             }
         }
         else
             RaiseUndeadScarab_Timer -= diff;
+
+        //CryptScarabs
+        if (CryptScarabs_Timer < diff)
+        {
+            if (DoCastSelf(SPELL_CRYPT_SCARABS) == SPELL_CAST_OK)
+                CryptScarabs_Timer = urand(2500, 3500);
+        }
+        else
+            CryptScarabs_Timer -= diff;
     }
 };
 

@@ -120,3 +120,25 @@ TEST_CASE("MarketPrices.Only lists only items with a market price, and nothing c
     AuctionBotVanilla::SetMarketPrices({});                  // no prices loaded: the filter would leave nothing, so it is off
     REQUIRE(AuctionBotVanilla::IsAllowed(&other.proto));
 }
+
+TEST_CASE("LiveLadder prices listings over the market price and posts them for 2, 8 or 24 hours", "[AuctionBotMarketPrice]")
+{
+    // stackable goods: half at the market price, the top a tail to 3x, never far under it
+    REQUIRE(AuctionBotVanilla::LadderFactor(true, 0.0f) == Catch::Approx(0.95f));
+    REQUIRE(AuctionBotVanilla::LadderFactor(true, 0.35f) == Catch::Approx(1.0f));
+    REQUIRE(AuctionBotVanilla::LadderFactor(true, 0.9999f) <= 3.0f);
+    // single items: the middle listing 1.24x
+    REQUIRE(AuctionBotVanilla::LadderFactor(false, 0.5f) == Catch::Approx(1.24f));
+    float last = 0.f;
+    for (int i = 0; i < 100; ++i)
+    {
+        float const f = AuctionBotVanilla::LadderFactor(false, float(i) / 100.0f);
+        REQUIRE(f >= last);   // a ladder: higher draws, higher prices
+        REQUIRE(f >= 0.95f);
+        REQUIRE(f <= 6.0f);
+        last = f;
+    }
+    REQUIRE(AuctionBotVanilla::LiveDurationHours(0.01f) == 2);
+    REQUIRE(AuctionBotVanilla::LiveDurationHours(0.5f) == 8);
+    REQUIRE(AuctionBotVanilla::LiveDurationHours(0.9f) == 24);
+}

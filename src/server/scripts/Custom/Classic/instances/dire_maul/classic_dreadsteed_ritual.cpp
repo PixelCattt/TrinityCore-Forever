@@ -195,8 +195,7 @@ struct classic_go_pedestal_of_immol_thar : public GameObjectAI
         if (Creature* jeevee = me->SummonCreature(NPC_J_EEVEE, 0.0f, 0.0f, 0.0f, 0.0f, TEMPSUMMON_TIMED_OR_DEAD_DESPAWN, 420s))
         {
             // VMaNGOS: dynamic_cast<npc_j_eevee_dreadsteedAI*>(jeevee->AI()) -> ShoutFreedom(); SetPlayerGuid(playerGuid);
-            // TODO(classic): npc_j_eevee lives in VMaNGOS world/npc_j_eevee.cpp (shared with Scholomance) and is not part of this
-            // port; its Classic port must accept the ritual player via SetGUID(guid, DM_JEEVEE_GUID_PLAYER).
+            // J'eevee's own walk is classic_npc_j_eevee (world/classic_npc_j_eevee.cpp), which takes the player from SetGUID.
             ClassicScriptText(SHOUT_J_EEVEE_FREEDOM, jeevee);
             if (jeevee->AI())
                 jeevee->AI()->SetGUID(playerGuid, DM_JEEVEE_GUID_PLAYER);

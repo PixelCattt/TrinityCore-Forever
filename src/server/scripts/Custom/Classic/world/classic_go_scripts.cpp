@@ -19,6 +19,7 @@
 // Field Repair Bot 74A schematic: teaches spell 22704 to engineers (skill >= 300)
 
 #include "ScriptMgr.h"
+#include "ClassicCampPlacements.h"
 #include "AreaTrigger.h"
 #include "AreaTriggerAI.h"
 #include "Battleground.h"
@@ -39,6 +40,8 @@
 #include <array>
 #include <list>
 #include <set>
+
+using namespace ClassicCamp;
 
 /*######
 ## go_field_repair_bot_74A
@@ -100,15 +103,9 @@ enum CampTutorialQuests
     QUEST_CAMP_TUTORIAL_BOOSTED     = 99582
 };
 
-static constexpr float CAMPFIRE_RANGE = 15.0f;      // sitting this close to the fire (same as HandleStandStateChangeOpcode)
 // the Basic Campfire of the adventurer camps (Goldshire, Brill, Kharanos, Razor Hill, Bloodhoof, Dolanaar, Zephras Isle): a fixed
 // spawn, unlike a player's fire (summoned, no spawn id)
 static constexpr uint32 GO_BASIC_CAMPFIRE = 529161;
-// features this close to the resting player count: Camp Benefits 1229741 finds them with its area effects 1 and 2 (creatures and
-// gameobjects round the caster's spot, radius index 9 = 20 yards), not round the fire
-static constexpr float CAMP_FEATURE_RANGE = 20.0f;
-static constexpr uint32 NPC_REAGENT_BOT = 242498;
-static constexpr uint32 SPELL_REAGENT_BOT = 1307266;
 
 // Camp features -> their "Boosted ..." buff. The features are the gameobjects summoned by the placement spells (1307229 Camp Chair,
 // 1307254 Lodestone, ... effect 50); only Chair, Lodestone and Mana Well have templates so far (sniffed next to the camping
@@ -362,69 +359,6 @@ class classic_spell_campfire_rest : public AuraScript
 ## classic_spell_camp_feature_placement (the camp feature spells, "Requires a Campfire nearby")
 ######*/
 
-// A player's campfire "allows ... the placement of up to $s1 additional camp features" (70707 client texts: Basic Campfire 1307227
-// effect 0 = 3, Journeyman 1307252 = 5, Expert 1307237 = 10). Nothing counted them, so any number could be placed (Azeldof,
-// 2026-11-02). A feature counts for the fire it stands near. The higher tier features "may be placed over" a lower one "to replace
-// it": that one is removed and the count stays the same. A campfire that is part of the world (no spell made it) has no limit.
-struct CampPlacement
-{
-    uint32 SpellId;
-    std::array<uint32, 2> Replaces;     // camp feature gameobjects this one may be placed over
-    uint32 ReplacesNpc = 0;             // or the camp feature creature it may be placed over
-};
-
-static constexpr CampPlacement CampPlacements[] =
-{
-    { 1307229, { } },                   // Camp Chair
-    { 1307230, { } },                   // Camp Tent
-    { 1307234, { } },                   // Enchanted Lute
-    { 1307239, { } },                   // Faction Banner
-    { 1307240, { } },                   // Faction Banner
-    { 1307244, { } },                   // First Aid Kit
-    { 1307245, { } },                   // Fish Bowl
-    { 1307251, { } },                   // Incense Candle
-    { 1307254, { } },                   // Lodestone
-    { 1307259, { } },                   // Mana Well
-    { SPELL_REAGENT_BOT, { } },          // Reagent Bot
-    { 1307223, { 651952 } },            // Arcane Salvager, over an Enchanted Lute
-    { 1307242, { 651948 } },            // Fermenter, over a Mana Well
-    { 1307243, { 612275 } },            // Field Guide, over a Camp Chair
-    { 1307246, { 651954 } },            // Fishing Hut, over a Fish Bowl
-    { 1307247, { 651954 } },            // Fishing Rack, over a Fish Bowl
-    { 1307248, { 651955 } },            // Greenhouse, over an Incense Candle
-    { 1307255, { 612350, 612351 } },    // Loom, over a Faction Banner
-    { 1307261, { 651950 } },            // Master Forge, over a Sharpening Wheel
-    { 1307264, { 651956 } },            // Molten Foundry, over a Lodestone
-    { 1307265, { 651953 } },            // Plague Doctor's Laboratory, over a First Aid Kit
-    // the Sharpening Wheel and the profession features were missing, so they did not count against the fire's limit and one placed
-    // over its basic feature did not replace it (Discord, Sagiroth 2026-11-25). What each replaces is its "May be placed over" text
-    // (70399 client). Cookie's Feast and the Iron Oven need a Cooking Fire, not a Campfire, so they are not counted here.
-    { 1307392, { } },                   // Sharpening Wheel
-    { 1307174, { } },                   // Anarchist's Workbench
-    { 1307175, { 651950 } },            // Anvil, over a Sharpening Wheel
-    { 1307172, { 651948 } },            // Alchemy Laboratory, over a Mana Well
-    { 1307176, { 651952 } },            // Arcane Forge, over an Enchanted Lute
-    { 1307386, { 651956 } },            // Rock Garden, over a Lodestone
-    { 1307395, { 528996 } },            // Tanning Rack, over a Camp Tent
-    { 1307391, { 528996 } },            // Sewing Machine, over a Camp Tent
-    { 1307393, { 612350, 612351 } },    // Spinning Wheel, over a Faction Banner
-    { 1307397, { 612275 } },            // Trapper's Workbench, over a Camp Chair
-    { 1307396, { 651953 } },            // Toxin Study, over a First Aid Kit
-    // the two features that summon a creature were missing too, so they did not count and did not replace anything (Discord,
-    // Sagiroth 2026-12-10). Client texts (Spell.db2): the Repair Bot "May be placed over a Reagent Bot to replace it", the Seed
-    // Hybridizer "May be placed over an Incense Candle to replace it"; neither says it is outside the fire's limit.
-    { 1307385, { }, NPC_REAGENT_BOT },  // Repair Bot (creature 254695), over a Reagent Bot
-    { 1307387, { 651955 } },            // Seed Hybridizer (creature 260105), over an Incense Candle
-};
-
-static CampPlacement const* FindCampPlacement(uint32 spellId)
-{
-    for (CampPlacement const& placement : CampPlacements)
-        if (placement.SpellId == spellId)
-            return &placement;
-    return nullptr;
-}
-
 class classic_spell_camp_feature_placement : public SpellScript
 {
     // a camp feature creature: alive and made by one of the placement spells (not a world NPC of the same entry)
@@ -626,7 +560,7 @@ class classic_spell_plainsrunning : public AuraScript
             return;
         }
 
-        if (++_movingSeconds < secondsPerStack)
+        if (++_movingSeconds < uint32(secondsPerStack))
             return;
 
         _movingSeconds = 0;
@@ -638,7 +572,9 @@ class classic_spell_plainsrunning : public AuraScript
                 speed->RefreshDuration();
         }
         else
-            target->CastSpell(target, SPELL_PLAINSRUNNING_SPEED, true);
+            // Put on without a cast, as live does: live captures (1-11 Dec) show the speed aura only in aura updates, never in a
+            // spell go, while ours sent a cast each time a tauren started moving (~30 an hour per tauren bot in Orgrimmar).
+            target->AddAura(SPELL_PLAINSRUNNING_SPEED, target);
     }
 
     void Register() override

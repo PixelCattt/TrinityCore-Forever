@@ -52,3 +52,17 @@ TEST_CASE("Rage conversion is unchanged: damage / conversion * 7.5 dealt, * 2.5 
     CHECK(RageFromDamage(c60, 60.0f, true) == Catch::Approx(7.5f));
     CHECK(RageFromDamage(c60, 60.0f, false) == Catch::Approx(2.5f));
 }
+
+TEST_CASE("Classic.ForeverRage: a swing gives rage from its weapon speed as on live", "[ClassicRageSwing]")
+{
+    // live RageGained (tenths): 2.6 s one-hander 90-91, 3.4 s two-hander 153, crits exactly double
+    CHECK(ForeverSwingRage(2.6f, 3.5f, false, false, 0.0f) == Catch::Approx(9.1f));
+    CHECK(ForeverSwingRage(3.4f, 4.5f, false, false, 0.0f) == Catch::Approx(15.3f));
+    CHECK(ForeverSwingRage(3.4f, 4.5f, true, false, 0.0f) == Catch::Approx(30.6f));
+    // off hand: half (live 2.4 s off-hander 42, 1.9 s off-hander 33)
+    CHECK(ForeverSwingRage(2.4f, 3.5f, false, true, 0.0f) == Catch::Approx(4.2f));
+    CHECK(ForeverSwingRage(1.9f, 3.5f, false, true, 0.0f) == Catch::Approx(3.325f));
+    CHECK(ForeverSwingRage(1.9f, 3.5f, true, true, 0.0f) == Catch::Approx(6.65f));
+    // Dual Wield Specialization raises the off-hand share
+    CHECK(ForeverSwingRage(2.0f, 3.5f, false, true, 50.0f) == Catch::Approx(5.25f));
+}

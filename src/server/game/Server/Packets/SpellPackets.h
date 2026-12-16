@@ -1129,6 +1129,45 @@ namespace WorldPackets
             int32 ActualDelay = 0;
         };
 
+        // Classic 1.60 live layout (sniffs 2026-12-01..12, every one of 412 packets read to the last byte)
+        struct LossOfControlInfo
+        {
+            int32 Duration = 0;     // ms left on the aura
+            uint16 AuraSlot = 0;
+            uint8 EffectIndex = 0;
+            uint8 Type = 0;         // LossOfControl::Type
+            uint8 Mechanic = 0;
+        };
+
+        class LossOfControlAuraUpdate final : public ServerPacket
+        {
+        public:
+            explicit LossOfControlAuraUpdate() : ServerPacket(SMSG_LOSS_OF_CONTROL_AURA_UPDATE, 18 + 4 + 9) { }
+
+            WorldPacket const* Write() override;
+
+            ObjectGuid AffectedGUID;
+            std::vector<LossOfControlInfo> Infos;
+        };
+
+        // Classic 1.60 live layout (sniffs 2026-12-11: Counterspell, Kick, Spell Lock and Earth Shock lockouts)
+        class AddLossOfControl final : public ServerPacket
+        {
+        public:
+            explicit AddLossOfControl() : ServerPacket(SMSG_ADD_LOSS_OF_CONTROL, 18 + 4 + 18 + 4 + 4 + 4 + 1 + 1) { }
+
+            WorldPacket const* Write() override;
+
+            ObjectGuid Victim;
+            int32 SpellID = 0;
+            ObjectGuid Caster;
+            int32 Duration = 0;
+            int32 DurationRemaining = 0;
+            uint32 LockoutSchoolMask = 0;
+            uint8 LocType = 0;      // LossOfControl::Type
+            uint8 Mechanic = 0;
+        };
+
         class DispelFailed final : public ServerPacket
         {
         public:

@@ -44,6 +44,25 @@ namespace ClassicRage
     {
         return damage / Conversion(level) * (attacker ? 7.5f : 2.5f);
     }
+
+    // Classic.ForeverRage (BUGS-ALL row 558): WoW Forever's rage from dealing melee damage, measured on live (the RageGained of
+    // 8,953 warrior swings in SMSG_ATTACKER_STATE_UPDATE, builds 71139-71346). A swing that lands gives rage from the weapon's
+    // speed, not the damage: 3.5 per second of speed for one-handers (and unarmed / forms), 4.5 for two-handers, the same at every
+    // level and for any damage. A critical hit gives exactly twice that, a glancing blow the normal amount, an off-hand swing half
+    // of it (3.5 x the off-hand weapon's speed / 2), and a miss, dodge or parry gives nothing. Rage from damage taken is not in that
+    // packet, so it keeps the 1.12 formula.
+
+    // Rage points for one swing that landed. perSpeed: rage per second of weapon speed for this weapon. bonusPct: Dual Wield
+    // Specialization's off-hand bonus (0 for other swings).
+    inline float ForeverSwingRage(float weaponSpeedSec, float perSpeed, bool crit, bool offHand, float bonusPct)
+    {
+        float rage = weaponSpeedSec * perSpeed;
+        if (offHand)
+            rage *= 0.5f;
+        if (crit)
+            rage *= 2.0f;
+        return rage * (1.0f + bonusPct / 100.0f);
+    }
 }
 
 #endif

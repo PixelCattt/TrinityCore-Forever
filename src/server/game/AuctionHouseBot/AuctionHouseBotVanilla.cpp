@@ -50,6 +50,8 @@ namespace
     // players trade, so an item without one is out of era, raid-only or never traded); off while no prices are loaded
     bool _marketOnly = false;
     std::unordered_map<uint32, uint64> _marketPrice;
+    // AuctionHouseBot.Vanilla.LiveLadder
+    bool _liveLadder = false;
 
     void LoadMarketPrices()
     {
@@ -93,6 +95,7 @@ void LoadConfig()
     _marketPrices = sConfigMgr->GetBoolDefault("AuctionHouseBot.Vanilla.MarketPrices", false);
     _marketScale = std::clamp(sConfigMgr->GetFloatDefault("AuctionHouseBot.Vanilla.MarketPrices.Scale", 1.0f), 0.1f, 10.0f);
     _marketOnly = sConfigMgr->GetBoolDefault("AuctionHouseBot.Vanilla.MarketPrices.Only", false);
+    _liveLadder = sConfigMgr->GetBoolDefault("AuctionHouseBot.Vanilla.LiveLadder", false);
     LoadMarketPrices();
 }
 
@@ -151,6 +154,35 @@ uint64 MarketUnitPrice(ItemTemplate const* proto)
     // with no known price; live players list most cloth, leather, herbs and ore well below them (Linen Cloth 24c a piece,
     // its stand-in 55c), so using them here would throw the market price away for more than half of the items.
     return std::max<uint64>({ uint64(double(itr->second) * _marketScale), uint64(proto->GetSellPrice()), 1 });
+}
+
+bool LiveLadder()
+{
+    return _liveLadder;
+}
+
+void SetLiveLadder(bool on)
+{
+    _liveLadder = on;
+}
+
+float LadderFactor(bool stackable, float u)
+{
+    // deciles of listing price / market price on live auction houses
+    static constexpr std::array<float, 11> kStack = { 0.95f, 0.98f, 1.0f, 1.0f, 1.0f, 1.01f, 1.04f, 1.12f, 1.3f, 2.09f, 3.0f };
+    static constexpr std::array<float, 11> kSingle = { 0.95f, 1.0f, 1.0f, 1.0f, 1.07f, 1.24f, 1.6f, 2.15f, 2.92f, 4.76f, 6.0f };
+    std::array<float, 11> const& t = stackable ? kStack : kSingle;
+    u = std::clamp(u, 0.0f, 0.9999f);
+    float const f = u * 10.0f;
+    std::size_t const i = std::size_t(f);
+    return t[i] + (t[i + 1] - t[i]) * (f - float(i));
+}
+
+uint32 LiveDurationHours(float u)
+{
+    if (u < 0.05f) return 2;
+    if (u < 0.74f) return 8;
+    return 24;
 }
 
 void SetMarketPricesOnly(bool only)

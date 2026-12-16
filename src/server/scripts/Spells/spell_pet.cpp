@@ -1696,11 +1696,13 @@ class spell_forever_pet_scaling : public SpellScriptLoader
             {
                 canBeRecalculated = true;
                 if (Player* owner = GetOwnerPlayer())
+                {
                     if (m_scriptSpellId == Pet::SPELL_FOREVER_WARLOCK_PET_SCALING)
                         amount += GetDemonSpellPower(owner) * sWorld->getFloatConfig(CONFIG_CLASSIC_PET_SCALING_DEMON_SPELL_AP);
                     else
                         amount += std::max(owner->GetTotalAttackPowerValue(BASE_ATTACK), owner->GetTotalAttackPowerValue(RANGED_ATTACK))
                             * sWorld->getFloatConfig(CONFIG_CLASSIC_PET_SCALING_ATTACK_POWER);
+                }
             }
 
             // hunter: % of max(melee, ranged) attack power, the TBC/WotLK-style conversion that feeds
@@ -1711,11 +1713,13 @@ class spell_forever_pet_scaling : public SpellScriptLoader
             {
                 canBeRecalculated = true;
                 if (Player* owner = GetOwnerPlayer())
+                {
                     if (m_scriptSpellId == Pet::SPELL_FOREVER_WARLOCK_PET_SCALING)
                         amount += GetDemonSpellPower(owner) * sWorld->getFloatConfig(CONFIG_CLASSIC_PET_SCALING_DEMON_SPELL_DAMAGE);
                     else
                         amount += std::max(owner->GetTotalAttackPowerValue(BASE_ATTACK), owner->GetTotalAttackPowerValue(RANGED_ATTACK))
                             * sWorld->getFloatConfig(CONFIG_CLASSIC_PET_SCALING_DAMAGE_DONE);
+                }
             }
 
             // 30% of owner armor (verified); the armor slot is MOD_RESISTANCE with physical school mask

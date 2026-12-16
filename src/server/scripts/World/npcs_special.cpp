@@ -800,7 +800,11 @@ public:
             me->SetUninteractible(false);
 
             //no regen health
+            // The combat flag alone no longer stops it: a creature regains a third of its health every 2 s while it is not engaged
+            // (Creature::Update asks the combat manager, not the flag), so every patient was back at full before the first
+            // bandage and nobody could die (Triage, TheOlz 12-14).
             me->SetUnitFlag(UNIT_FLAG_IN_COMBAT);
+            me->SetRegenerateHealth(false);
 
             //to make them lay with face down
             me->SetStandState(UNIT_STAND_STATE_DEAD);
@@ -842,6 +846,7 @@ public:
 
             //regen health
             me->RemoveUnitFlag(UNIT_FLAG_IN_COMBAT);
+            me->SetRegenerateHealth(true);
             Saved = true;
 
             //stand up

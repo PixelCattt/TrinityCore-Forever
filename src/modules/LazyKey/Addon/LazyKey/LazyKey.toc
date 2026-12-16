@@ -1,0 +1,6 @@
+## Interface: 16001
+## Title: Lazy Key
+## Notes: One key, the server casts the next spell of your class's rotation (.lazy). Bind it under Options, Keybindings, AddOns, "Lazy Key".
+## Version: 1.0.0
+
+LazyKey.lua

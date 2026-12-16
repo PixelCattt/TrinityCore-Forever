@@ -1133,6 +1133,36 @@ WorldPacket const* SpellDelayed::Write()
     return &_worldPacket;
 }
 
+WorldPacket const* LossOfControlAuraUpdate::Write()
+{
+    _worldPacket << AffectedGUID;
+    _worldPacket << uint32(Infos.size());
+    for (LossOfControlInfo const& info : Infos)
+    {
+        _worldPacket << int32(info.Duration);
+        _worldPacket << uint16(info.AuraSlot);
+        _worldPacket << uint8(info.EffectIndex);
+        _worldPacket << uint8(info.Type);
+        _worldPacket << uint8(info.Mechanic);
+    }
+
+    return &_worldPacket;
+}
+
+WorldPacket const* AddLossOfControl::Write()
+{
+    _worldPacket << Victim;
+    _worldPacket << int32(SpellID);
+    _worldPacket << Caster;
+    _worldPacket << int32(Duration);
+    _worldPacket << int32(DurationRemaining);
+    _worldPacket << uint32(LockoutSchoolMask);
+    _worldPacket << uint8(LocType);
+    _worldPacket << uint8(Mechanic);
+
+    return &_worldPacket;
+}
+
 WorldPacket const* DispelFailed::Write()
 {
     _worldPacket << CasterGUID;

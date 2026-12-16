@@ -168,6 +168,7 @@ private:
     std::mutex _worldSessionLock;
     WorldSession* _worldSession;
     std::atomic<bool> _authed;      // also set from the world thread (SetWorldSession), read by Update for the login timeout
+    std::atomic<uint8> _encryptAckState;  // 0 = not expected, 1 = SMSG_ENTER_ENCRYPTED_MODE sent, 2 = acknowledged (one ack, only after auth)
     bool _canRequestHotfixes;
     std::atomic<uint32> _clientBuild;   // the client's build once known (auth or SetWorldSession): picks its message numbers
 

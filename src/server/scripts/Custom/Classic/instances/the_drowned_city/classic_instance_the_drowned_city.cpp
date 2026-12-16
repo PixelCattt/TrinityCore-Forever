@@ -76,7 +76,8 @@ enum ClassicDrownedCityCreatures : uint32
     NPC_TDC_BRINESCALE_PRIESTESS = 260096,
     NPC_TDC_DEATHLESS_WATCHER = 260205,     // Marrow's raised dead (the live logs: they fight, they never die)
     NPC_TDC_DEATHLESS_GUARDIAN = 260213,
-    NPC_TDC_DEATHLESS_SORCERER = 260214
+    NPC_TDC_DEATHLESS_SORCERER = 260214,
+    NPC_TDC_UNDYING_OFFERING = 263899      // the six round the underwater arena: the Primeval Elemental comes when all are dead
 };
 
 enum ClassicDrownedCitySpells : uint32
@@ -179,6 +180,8 @@ public:
         }
 
         ClassicDungeonEncounterTracker _encounterTracker{ *this, ClassicDrownedCityBossEntries };
+        bool _primevalSummoned = false;
+        static constexpr Position PrimevalSpawn = { -13486.77f, 2586.12f, -47.19f, 0.0f };   // live kill spot (EG Link 70959), on the arena floor (dev groundz 13 Dec)
 
         void OnCreatureCreate(Creature* creature) override
         {
@@ -195,6 +198,21 @@ public:
         void OnUnitDeath(Unit* unit) override
         {
             _encounterTracker.OnUnitDeath(unit);
+
+            // The Primeval Elemental is not there from the start: killing every Undying Offering round the underwater arena
+            // brings it (the dungeon guides; Mansen's Discord report 13 Dec 2026). It comes at the live kill spot.
+            if (unit->GetTypeId() == TYPEID_UNIT && unit->GetEntry() == NPC_TDC_UNDYING_OFFERING && !_primevalSummoned
+                && GetBossState(CTDC_ENC_PRIMEVAL) != DONE)
+            {
+                std::list<Creature*> offerings;
+                unit->GetCreatureListWithEntryInGrid(offerings, NPC_TDC_UNDYING_OFFERING, 100.0f);
+                for (Creature* offering : offerings)
+                    if (offering->IsAlive())
+                        return;
+
+                _primevalSummoned = true;
+                instance->SummonCreature(NPC_TDC_PRIMEVAL, PrimevalSpawn);
+            }
         }
 
         void Update(uint32 diff) override

@@ -252,8 +252,9 @@ Optional<Battlenet::RealmHandle> RealmList::GetFirstRealmId() const
     return _realms.begin()->first;
 }
 
-// A realm lists for and lets in clients of its own build. Realm.AlsoAcceptBuilds (default empty) adds client builds that use the same game data and
-// protocol as the realm's build, e.g. a realm on 70532 that 70575 clients may also join.
+// A realm lists for and lets in clients of its own build, or any build when its game build is 0 (wildcard).
+// Realm.AlsoAcceptBuilds (default empty) adds client builds that use the same game data and protocol as the realm's build,
+// e.g. a realm on 70532 that 70575 clients may also join.
 static std::vector<uint32> const& AlsoAcceptedBuilds()
 {
     static std::vector<uint32> const alsoAccepted = []()
@@ -277,7 +278,7 @@ static std::vector<uint32> const& AlsoAcceptedBuilds()
 
 static bool RealmAcceptsBuild(Realm const& realm, uint32 clientBuild)
 {
-    if (realm.Build == clientBuild)
+    if (realm.Build == 0 || realm.Build == clientBuild)
         return true;
 
     return std::ranges::find(AlsoAcceptedBuilds(), clientBuild) != AlsoAcceptedBuilds().end();
