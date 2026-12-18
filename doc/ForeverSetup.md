@@ -24,7 +24,7 @@ release is the world built from source (TrinityCore TDB 1210.26091, all TrinityC
 `sql/custom` files, including the vanilla world converted from VMaNGOS), so you skip that whole conversion.
 
 Already have a database? Just pull and start worldserver: it applies the new files on top. Building from
-TrinityCore's own TDB 1210.26091 instead still works (rename it or change `revision_data.h.in.cmake`) but takes much
+TrinityCore's own TDB 1210.26091 instead still works (rename it or change `RevisionData.h`) but takes much
 longer and gives the same result.
 
 **2. Config.** The Classic client needs these (everything else can stay default):

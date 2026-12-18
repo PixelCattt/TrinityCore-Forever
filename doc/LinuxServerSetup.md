@@ -150,7 +150,7 @@ mysql -e "CREATE USER trinity@localhost IDENTIFIED BY '$P';
    `mysqldump --single-transaction --hex-blob --set-gtid-purged=OFF --no-tablespaces --ignore-table=DB.updates_apply_check DB`
 5. Test: a new setup from the two files alone must import them and then apply nothing.
 6. Name them `TDB_full_{world,hotfixes}_forever_<date>.sql`, set the names in
-   `revision_data.h.in.cmake`, publish as a GitHub release.
+   `RevisionData.h`, publish as a GitHub release.
 
 ## 9. Configs, certificate, firewall
 

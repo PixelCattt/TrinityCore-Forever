@@ -1,14 +1,19 @@
-
-build*/
+# IDE and Editor Files
+.aider*
+.browse.VC*
 .directory
 .mailmap
+.DS_Store
+.hg/
+.idea/
+.kdev*
+.vscode/
+.vs/
+CMakeLists.txt.user
+*.user
 *.orig
 *.rej
 *~
-.hg/
-*.kdev*
-.DS_Store
-CMakeLists.txt.user
 *.bak
 *.patch
 *.diff
@@ -17,15 +22,10 @@ CMakeLists.txt.user
 *.BASE.*
 *.LOCAL.*
 nbproject/*
-.idea/*
-.browse.VC*
-.vscode
-cmake-build-*/*
-.vs
-*.user
-.aider*
 
-# Build artifacts and logs
+# Build artifacts
+build*/
+cmake-build-*/*
 *.exe
 *.log
 build_*.txt
@@ -35,32 +35,37 @@ worldserver_*.exe
 *_output.txt
 final_*.txt
 test_*.bat
+phase7a-compile-log.txt
 
 # Python temporary files
-*.tmp.*
 *.pyc
+*.tmp.*
 __pycache__/
 
 # SQL dumps and temporary data
 *.sql.backup
 
+# Archive Files
+*.tar.gz
+*.tar.xz
+*.zip
+*.rar
+*.7z
+
 # Environment variables (contain secrets)
-.env
 .env.local
+.env
 
 # Playerbot vendored dependencies (tracked via git submodules)
 # Git automatically manages submodule contents via .gitmodules
 # build*/ pattern above catches TBB build artifacts
 
-phase7a-compile-log.txt
-
-# Playerbot V2 internal design/audit notes + client-RE artifacts — keep local, do not publish
+# Playerbot V2 internal design/audit notes — keep local, do not publish
 /src/modules/PlayerbotV2/docs/
 /src/tools/world_editor/docs/
 
 # Per-machine context (paths, local DB names, owner workflow)
-
-# WoW Forever deployment folders (the PC keeps them next to the clone; never commit them)
+# WoW Forever deployment folders (kept next to the clone; never commit them)
 /server/
 /server-bot/
 /backups/
@@ -68,7 +73,6 @@ phase7a-compile-log.txt
 /mysql-data/
 /downloads/
 /tools/launcher/
-*.7z
 
-# rendered per machine from config/my.ini.template by scripts/install.ps1
+# Rendered per machine from config/my.ini.template by scripts/install.ps1
 /config/my.ini

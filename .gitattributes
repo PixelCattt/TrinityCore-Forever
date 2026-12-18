@@ -1,21 +1,24 @@
-# Auto detect text files and perform LF normalization
-* text=auto
+# Always use LF Line Endings
+* text=auto eol=lf
+
+# Ignore SQL-Files
+sql/*    linguist-documentation
 
 
-# Whitespace rules
-# strict (no trailing, no tabs)
+# Whitespace Rules
+# Strict (No Trailing or Tabs)
 *.cpp    whitespace=trailing-space,space-before-tab,tab-in-indent,cr-at-eol
 *.h      whitespace=trailing-space,space-before-tab,tab-in-indent,cr-at-eol
 
-# normal (no trailing)
+# Normal (No Trailing)
 *.sql    whitespace=trailing-space,space-before-tab,cr-at-eol
 *.txt    whitespace=trailing-space,space-before-tab,cr-at-eol
 
-# special files which must ignore whitespace
+# Special (Ignore Whitespaces)
 *.patch  whitespace=-trailing-space eol=lf
 *.diff   whitespace=-trailing-space eol=lf
 
-# Standard to msysgit
+# Standard (Text Documents)
 *.doc    diff=astextplain
 *.DOC    diff=astextplain
 *.docx   diff=astextplain
@@ -26,9 +29,3 @@
 *.PDF    diff=astextplain
 *.rtf    diff=astextplain
 *.RTF    diff=astextplain
-
-# Ignore sql/* files
-sql/*    linguist-documentation
-
-# Always LF endings
-*.sh     eol=lf
