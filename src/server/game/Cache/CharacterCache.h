@@ -67,11 +67,16 @@ class TC_GAME_API CharacterCache
 
         bool HasCharacterCacheEntry(ObjectGuid const& guid) const;
         CharacterCacheEntry const* GetCharacterCacheByGuid(ObjectGuid const& guid) const;
+        // Name-only lookups resolve only when one character has that name; ambiguous names return nullptr
         CharacterCacheEntry const* GetCharacterCacheByName(std::string const& name) const;
         // Several characters may share a name (or a surname); only the name + surname combination is unique
         CharacterCacheEntry const* GetCharacterCacheByFullName(std::string const& name, std::string const& surname) const;
+        // Accepts "Name", "Name Surname" or "Name  Surname" and applies the unique-name / full-name rule
+        CharacterCacheEntry const* GetCharacterCacheByInputName(std::string const& input) const;
 
         ObjectGuid GetCharacterGuidByName(std::string const& name) const;
+        ObjectGuid GetCharacterGuidByFullName(std::string const& name, std::string const& surname) const;
+        ObjectGuid GetCharacterGuidByInputName(std::string const& input) const;
         bool GetCharacterNameByGuid(ObjectGuid guid, std::string& name) const;
         Team GetCharacterTeamByGuid(ObjectGuid guid) const;
         uint32 GetCharacterAccountIdByGuid(ObjectGuid guid) const;

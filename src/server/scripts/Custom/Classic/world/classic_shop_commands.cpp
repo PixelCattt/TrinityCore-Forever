@@ -176,7 +176,7 @@ public:
             return true;
         }
 
-        CharacterCacheEntry const* character = sCharacterCache->GetCharacterCacheByName(name);
+        CharacterCacheEntry const* character = sCharacterCache->GetCharacterCacheByInputName(name);
         if (!character)
         {
             handler->SendSysMessage("ERROR unknown character");

@@ -228,7 +228,7 @@ public:
             return;
         }
 
-        if (!sCharacterCache->GetCharacterGuidByName(delInfo.name).IsEmpty())
+        if (!sCharacterCache->GetCharacterGuidByInputName(delInfo.name).IsEmpty())
         {
             handler->PSendSysMessage(LANG_CHARACTER_DELETED_SKIP_NAME, delInfo.name.c_str(), Trinity::ToString(delInfo.guid.GetCounter()), delInfo.accountId);
             return;

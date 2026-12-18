@@ -149,7 +149,7 @@ ChatCommandResult Trinity::ChatCommands::PlayerIdentifier::TryConsume(ChatHandle
         {
             if ((_player = ObjectAccessor::FindPlayerByName(_name)))
                 _guid = _player->GetGUID();
-            else if (!(_guid = sCharacterCache->GetCharacterGuidByName(_name)))
+            else if (!(_guid = sCharacterCache->GetCharacterGuidByInputName(_name)))
                 next = FormatTrinityString(handler, LANG_CMDPARSER_CHAR_NAME_NO_EXIST, STRING_VIEW_FMT_ARG(_name));
         }
         else

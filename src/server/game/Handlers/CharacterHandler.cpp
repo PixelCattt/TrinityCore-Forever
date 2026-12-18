@@ -17,6 +17,7 @@
 
 #include "WorldSession.h"
 #include "AccountMgr.h"
+#include <memory>
 #include "ArenaTeam.h"
 #include "ArenaTeamMgr.h"
 #include "ArtifactPackets.h"
@@ -2199,11 +2200,15 @@ void WorldSession::HandleCharRenameOpcode(WorldPackets::Character::CharacterRena
         return;
     }
 
-    // Ensure that there is no character with the desired new name
+    // Ensure that there is no character with the desired new name + surname
+    if (utf8length(request.RenameInfo->NewSurname) > 48)
+        request.RenameInfo->NewSurname.clear();
+
     CharacterDatabasePreparedStatement* stmt = CharacterDatabase.GetPreparedStatement(CHAR_SEL_FREE_NAME);
     stmt->setUInt64(0, request.RenameInfo->Guid.GetCounter());
     stmt->setString(1, request.RenameInfo->NewName);
-    stmt->setUInt64(2, request.RenameInfo->Guid.GetCounter());    // Classic 1.60: keeping the name and changing only the surname is allowed
+    stmt->setString(2, request.RenameInfo->NewSurname);
+    stmt->setUInt64(3, request.RenameInfo->Guid.GetCounter());    // Classic 1.60: keeping the name and changing only the surname is allowed
 
     _queryProcessor.AddCallback(CharacterDatabase.AsyncQuery(stmt)
         .WithPreparedCallback([this, renameInfo = std::move(request.RenameInfo)](PreparedQueryResult result) mutable
@@ -2545,9 +2550,11 @@ void WorldSession::HandleCharCustomizeCallback(std::shared_ptr<WorldPackets::Cha
         return;
     }
 
-    // character with this name already exist
+    // character with this name + surname already exist
     /// @todo: make async
-    ObjectGuid newGuid = sCharacterCache->GetCharacterGuidByName(customizeInfo->CharName);
+    if (utf8length(customizeInfo->CharSurname) > 48)
+        customizeInfo->CharSurname.clear();
+    ObjectGuid newGuid = sCharacterCache->GetCharacterGuidByFullName(customizeInfo->CharName, customizeInfo->CharSurname);
     if (!newGuid.IsEmpty())
     {
         if (newGuid != customizeInfo->CharGUID)
@@ -2888,8 +2895,10 @@ void WorldSession::HandleCharRaceOrFactionChangeCallback(std::shared_ptr<WorldPa
         return;
     }
 
-    // character with this name already exist
-    ObjectGuid newGuid = sCharacterCache->GetCharacterGuidByName(factionChangeInfo->Name);
+    // character with this name + surname already exist
+    if (utf8length(factionChangeInfo->Surname) > 48)
+        factionChangeInfo->Surname.clear();
+    ObjectGuid newGuid = sCharacterCache->GetCharacterGuidByFullName(factionChangeInfo->Name, factionChangeInfo->Surname);
     if (!newGuid.IsEmpty())
     {
         if (newGuid != factionChangeInfo->Guid)
@@ -3458,6 +3467,7 @@ void WorldSession::HandleCharUndeleteOpcode(WorldPackets::Character::UndeleteCha
     stmt->setUInt32(0, GetBattlenetAccountId());
 
     std::shared_ptr<WorldPackets::Character::CharacterUndeleteInfo> undeleteInfo = undeleteCharacter.UndeleteInfo;
+    auto surnamePtr = std::make_shared<std::string>();
     _queryProcessor.AddCallback(LoginDatabase.AsyncQuery(stmt)
         .WithChainingPreparedCallback([this, undeleteInfo](QueryCallback& queryCallback, PreparedQueryResult result)
     {
@@ -3476,7 +3486,7 @@ void WorldSession::HandleCharUndeleteOpcode(WorldPackets::Character::UndeleteCha
         stmt->setUInt64(0, undeleteInfo->CharacterGuid.GetCounter());
         queryCallback.SetNextQuery(CharacterDatabase.AsyncQuery(stmt));
     })
-        .WithChainingPreparedCallback([this, undeleteInfo](QueryCallback& queryCallback, PreparedQueryResult result)
+        .WithChainingPreparedCallback([this, undeleteInfo, surnamePtr](QueryCallback& queryCallback, PreparedQueryResult result) mutable
     {
         if (!result)
         {
@@ -3487,6 +3497,7 @@ void WorldSession::HandleCharUndeleteOpcode(WorldPackets::Character::UndeleteCha
         Field* fields = result->Fetch();
         undeleteInfo->Name = fields[1].GetString();
         uint32 account = fields[2].GetUInt32();
+        *surnamePtr = sCharacterCache->GetCharacterSurnameByGuid(undeleteInfo->CharacterGuid);
 
         if (account != GetAccountId())
         {
@@ -3494,11 +3505,12 @@ void WorldSession::HandleCharUndeleteOpcode(WorldPackets::Character::UndeleteCha
             return;
         }
 
-        CharacterDatabasePreparedStatement* stmt = CharacterDatabase.GetPreparedStatement(CHAR_SEL_CHECK_NAME);
+        CharacterDatabasePreparedStatement* stmt = CharacterDatabase.GetPreparedStatement(CHAR_SEL_CHECK_NAME_SURNAME);
         stmt->setString(0, undeleteInfo->Name);
+        stmt->setString(1, *surnamePtr);
         queryCallback.SetNextQuery(CharacterDatabase.AsyncQuery(stmt));
     })
-        .WithChainingPreparedCallback([this, undeleteInfo](QueryCallback& queryCallback, PreparedQueryResult result)
+        .WithChainingPreparedCallback([this, undeleteInfo, surnamePtr](QueryCallback& queryCallback, PreparedQueryResult result) mutable
     {
         if (result)
         {

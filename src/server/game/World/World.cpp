@@ -3053,7 +3053,7 @@ BanReturn World::BanCharacter(std::string const& name, std::string const& durati
     /// Pick a player to ban if not online
     if (!banned)
     {
-        guid = sCharacterCache->GetCharacterGuidByName(name);
+        guid = sCharacterCache->GetCharacterGuidByInputName(name);
         if (guid.IsEmpty())
             return BAN_NOTFOUND;                                    // Nobody to ban
     }
@@ -3090,7 +3090,7 @@ bool World::RemoveBanCharacter(std::string const& name)
     /// Pick a player to ban if not online
     if (!banned)
     {
-        guid = sCharacterCache->GetCharacterGuidByName(name);
+        guid = sCharacterCache->GetCharacterGuidByInputName(name);
         if (guid.IsEmpty())
             return false;                                    // Nobody to ban
     }

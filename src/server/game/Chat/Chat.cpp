@@ -453,14 +453,10 @@ ObjectGuid::LowType ChatHandler::extractLowGuidFromLink(char* text, HighGuid& gu
         case GUID_LINK_PLAYER:
         {
             guidHigh = HighGuid::Player;
-            std::string name = idS;
-            if (!normalizePlayerName(name))
-                return 0;
-
-            if (Player* player = ObjectAccessor::FindPlayerByName(name))
+            ObjectGuid guid = sCharacterCache->GetCharacterGuidByInputName(idS);
+            if (Player* player = !guid.IsEmpty() ? ObjectAccessor::FindPlayer(guid) : nullptr)
                 return player->GetGUID().GetCounter();
 
-            ObjectGuid guid = sCharacterCache->GetCharacterGuidByName(name);
             return guid.GetCounter();
         }
         case GUID_LINK_CREATURE:
@@ -488,11 +484,8 @@ std::string ChatHandler::extractPlayerNameFromLink(char* text)
     if (!name_str)
         return "";
 
-    std::string name = name_str;
-    if (!normalizePlayerName(name))
-        return "";
-
-    return name;
+    // Keep the full "Name Surname" text: the cache helper applies the unique-name / full-name rule
+    return name_str;
 }
 
 bool ChatHandler::extractPlayerTarget(char* args, Player** player, ObjectGuid* player_guid /*= nullptr*/, std::string* player_name /*= nullptr*/)
@@ -507,21 +500,30 @@ bool ChatHandler::extractPlayerTarget(char* args, Player** player, ObjectGuid* p
             return false;
         }
 
-        Player* pl = ObjectAccessor::FindPlayerByName(name);
+        ObjectGuid guid = sCharacterCache->GetCharacterGuidByInputName(name);
+        Player* pl = !guid.IsEmpty() ? ObjectAccessor::FindPlayer(guid) : nullptr;
 
         // if allowed player pointer
         if (player)
             *player = pl;
-
-        // if need guid value from DB (in name case for check player existence)
-        ObjectGuid guid = !pl && (player_guid || player_name) ? sCharacterCache->GetCharacterGuidByName(name) : ObjectGuid::Empty;
 
         // if allowed player guid (if no then only online players allowed)
         if (player_guid)
             *player_guid = pl ? pl->GetGUID() : guid;
 
         if (player_name)
-            *player_name = pl || !guid.IsEmpty() ? name : "";
+        {
+            if (pl)
+                *player_name = pl->GetName();
+            else if (!guid.IsEmpty())
+            {
+                std::string normalizedName = name;
+                normalizePlayerName(normalizedName);
+                *player_name = normalizedName;
+            }
+            else
+                *player_name = "";
+        }
     }
     else
     {
@@ -657,22 +659,10 @@ bool ChatHandler::GetPlayerGroupAndGUIDByName(const char* cname, Player*& player
     player = nullptr;
     guid.Clear();
 
-    if (cname)
+    if (cname && *cname)
     {
-        std::string name = cname;
-        if (!name.empty())
-        {
-            if (!normalizePlayerName(name))
-            {
-                SendSysMessage(LANG_PLAYER_NOT_FOUND);
-                SetSentErrorMessage(true);
-                return false;
-            }
-
-            player = ObjectAccessor::FindPlayerByName(name);
-            if (offline)
-                guid = sCharacterCache->GetCharacterGuidByName(name);
-        }
+        guid = sCharacterCache->GetCharacterGuidByInputName(cname);
+        player = !guid.IsEmpty() ? ObjectAccessor::FindPlayer(guid) : nullptr;
     }
 
     if (player)

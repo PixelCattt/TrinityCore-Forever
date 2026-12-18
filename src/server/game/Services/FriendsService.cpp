@@ -225,23 +225,13 @@ namespace
 
     // A character's name, with or without its Classic 1.60 surname ("Ora", "Ora Brightleaf", "Ora-Brightleaf"). With title
     // friends on (battleNetTitleFriendsEnabledClient) the Add Friend box sends a typed character name this way
-    // (C_BattleNet.SendTitleFriendInviteByName); the invitation goes to that character's Battle.net account. Character names
-    // are unique on their own, so the surname, when given, only has to match. A character without a Battle.net account
-    // (a bot) is not found.
+    // (C_BattleNet.SendTitleFriendInviteByName); the invitation goes to that character's Battle.net account. Only a name +
+    // surname combination is unique, so a typed first name alone resolves only when it is unique on the realm.
     CharacterCacheEntry const* FindCharacterByTypedName(std::string const& target)
     {
-        size_t const split = target.find_first_of(" -");
-        std::string name = target.substr(0, split);
-        std::string surname = split == std::string::npos ? std::string() : target.substr(split + 1);
-        while (!surname.empty() && (surname.back() == ' ' || surname.back() == '\t'))
-            surname.pop_back();
-        if (!normalizePlayerName(name))
-            return nullptr;
-
-        CharacterCacheEntry const* character = sCharacterCache->GetCharacterCacheByName(name);
+        // The cache helper applies the unique-name / full-name rule and drops "-Realm" suffixes
+        CharacterCacheEntry const* character = sCharacterCache->GetCharacterCacheByInputName(target);
         if (!character || character->IsDeleted)
-            return nullptr;
-        if (!surname.empty() && !StringEqualI(surname, character->Surname))
             return nullptr;
         return character;
     }

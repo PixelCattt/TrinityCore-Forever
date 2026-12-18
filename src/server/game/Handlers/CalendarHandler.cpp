@@ -314,9 +314,12 @@ void WorldSession::HandleCalendarInvite(WorldPackets::Calendar::CalendarInvite& 
     bool isSignUp = calendarEventInvite.IsSignUp;
 
     std::string inviteeName = calendarEventInvite.Name;
-
-    if (!normalizePlayerName(calendarEventInvite.Name))
+    ObjectGuid resolvedInviteeGuid = sCharacterCache->GetCharacterGuidByInputName(inviteeName);
+    if (resolvedInviteeGuid.IsEmpty())
+    {
+        sCalendarMgr->SendCalendarCommandResult(playerGuid, CALENDAR_ERROR_PLAYER_NOT_FOUND);
         return;
+    }
 
     auto createInvite = [this, playerGuid, inviteeName, eventId, isSignUp](ObjectGuid const& inviteeGuid, Team inviteeTeam, ObjectGuid::LowType inviteeGuildId, bool inviteeIsIngoring)
     {
@@ -373,7 +376,7 @@ void WorldSession::HandleCalendarInvite(WorldPackets::Calendar::CalendarInvite& 
     else
     {
         // Invitee offline, get data from storage
-        CharacterCacheEntry const* characterInfo = sCharacterCache->GetCharacterCacheByName(inviteeName);
+        CharacterCacheEntry const* characterInfo = sCharacterCache->GetCharacterCacheByInputName(inviteeName);
         if (!characterInfo)
         {
             sCalendarMgr->SendCalendarCommandResult(playerGuid, CALENDAR_ERROR_PLAYER_NOT_FOUND);

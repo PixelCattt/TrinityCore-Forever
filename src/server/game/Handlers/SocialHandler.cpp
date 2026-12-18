@@ -37,13 +37,10 @@ void WorldSession::HandleContactListOpcode(WorldPackets::Social::SendContactList
 
 void WorldSession::HandleAddFriendOpcode(WorldPackets::Social::AddFriend& packet)
 {
-    if (!normalizePlayerName(packet.Name))
-        return;
-
     TC_LOG_DEBUG("network", "WorldSession::HandleAddFriendOpcode: {} asked to add friend: {}",
         GetPlayerInfo(), packet.Name);
 
-    CharacterCacheEntry const* friendCharacterInfo = sCharacterCache->GetCharacterCacheByName(packet.Name);
+    CharacterCacheEntry const* friendCharacterInfo = sCharacterCache->GetCharacterCacheByInputName(packet.Name);
     if (!friendCharacterInfo)
     {
         sSocialMgr->SendFriendStatus(GetPlayer(), FRIEND_NOT_FOUND, ObjectGuid::Empty);
@@ -152,16 +149,13 @@ void WorldSession::HandleDelFriendOpcode(WorldPackets::Social::DelFriend& packet
 
 void WorldSession::HandleAddIgnoreOpcode(WorldPackets::Social::AddIgnore& packet)
 {
-    if (!normalizePlayerName(packet.Name))
-        return;
-
     TC_LOG_DEBUG("network", "WorldSession::HandleAddIgnoreOpcode: {} asked to Ignore: {}",
         GetPlayer()->GetName(), packet.Name);
 
     ObjectGuid ignoreGuid;
     FriendsResult ignoreResult = FRIEND_IGNORE_NOT_FOUND;
 
-    if (CharacterCacheEntry const* characterInfo = sCharacterCache->GetCharacterCacheByName(packet.Name))
+    if (CharacterCacheEntry const* characterInfo = sCharacterCache->GetCharacterCacheByInputName(packet.Name))
     {
         ignoreGuid = characterInfo->Guid;
         ObjectGuid ignoreAccountGuid = ObjectGuid::Create<HighGuid::WowAccount>(characterInfo->AccountId);

@@ -669,7 +669,7 @@ public:
             if (Player* player = ObjectAccessor::FindPlayerByName(name))
                 victim = player->GetGUID();
             else
-                victim = sCharacterCache->GetCharacterGuidByName(name);
+                victim = sCharacterCache->GetCharacterGuidByInputName(name);
             if (victim.IsEmpty())
             {
                 handler->SendSysMessage("No player with that name.");
@@ -2691,7 +2691,7 @@ public:
             if (targetNameArg)
             {
                 // Check for offline players
-                ObjectGuid guid = sCharacterCache->GetCharacterGuidByName(name);
+                ObjectGuid guid = sCharacterCache->GetCharacterGuidByInputName(name);
                 if (guid.IsEmpty())
                 {
                     handler->SendSysMessage(LANG_COMMAND_FREEZE_WRONG);

@@ -52,7 +52,7 @@ void WorldSession::SendPartyResult(PartyOperation operation, const std::string& 
     WorldPackets::Party::PartyCommandResult packet;
 
     packet.Name = member;
-    if (ObjectGuid memberGuid = sCharacterCache->GetCharacterGuidByName(member); !memberGuid.IsEmpty())
+    if (ObjectGuid memberGuid = sCharacterCache->GetCharacterGuidByInputName(member); !memberGuid.IsEmpty())
         packet.Surname = sCharacterCache->GetCharacterSurnameByGuid(memberGuid);
     packet.Command = uint8(operation);
     packet.Result = uint8(res);
@@ -71,10 +71,8 @@ void WorldSession::HandlePartyInviteOpcode(WorldPackets::Party::PartyInviteClien
         invitedPlayer = ObjectAccessor::FindPlayer(packet.TargetGUID);
     if (!invitedPlayer && !packet.TargetName.empty())
     {
-        invitedPlayer = ObjectAccessor::FindPlayerByName(packet.TargetName);
-        if (!invitedPlayer)
-            if (size_t const dash = packet.TargetName.find('-'); dash != std::string::npos && dash > 0)
-                invitedPlayer = ObjectAccessor::FindPlayerByName(std::string_view(packet.TargetName).substr(0, dash));
+        ObjectGuid targetGuid = sCharacterCache->GetCharacterGuidByInputName(packet.TargetName);
+        invitedPlayer = !targetGuid.IsEmpty() ? ObjectAccessor::FindPlayer(targetGuid) : nullptr;
     }
 
     // no player

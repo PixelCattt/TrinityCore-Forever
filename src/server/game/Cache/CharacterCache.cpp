@@ -21,9 +21,12 @@
 #include "DatabaseEnv.h"
 #include "Log.h"
 #include "MiscPackets.h"
+#include "ObjectMgr.h"
 #include "Player.h"
+#include "RealmList.h"
 #include "Timer.h"
 #include "World.h"
+#include <iterator>
 #include <unordered_map>
 
 namespace
@@ -274,9 +277,9 @@ CharacterCacheEntry const* CharacterCache::GetCharacterCacheByGuid(ObjectGuid co
 
 CharacterCacheEntry const* CharacterCache::GetCharacterCacheByName(std::string const& name) const
 {
-    auto itr = _characterCacheByNameStore.find(name);
-    if (itr != _characterCacheByNameStore.end())
-        return itr->second;
+    auto range = _characterCacheByNameStore.equal_range(name);
+    if (std::distance(range.first, range.second) == 1)
+        return range.first->second;
 
     return nullptr;
 }
@@ -284,18 +287,80 @@ CharacterCacheEntry const* CharacterCache::GetCharacterCacheByName(std::string c
 CharacterCacheEntry const* CharacterCache::GetCharacterCacheByFullName(std::string const& name, std::string const& surname) const
 {
     auto range = _characterCacheByNameStore.equal_range(name);
+    CharacterCacheEntry const* emptySurnameEntry = nullptr;
+    size_t count = 0;
     for (auto itr = range.first; itr != range.second; ++itr)
+    {
+        ++count;
         if (StringEqualI(itr->second->Surname, surname))
             return itr->second;
+        if (itr->second->Surname.empty())
+            emptySurnameEntry = itr->second;
+    }
 
-    return nullptr;
+    // A character without a surname (bot, Classic.CharacterSurnames = 0) can still be found
+    // by any surname as long as its first name is unique on this realm
+    return count == 1 ? emptySurnameEntry : nullptr;
+}
+
+CharacterCacheEntry const* CharacterCache::GetCharacterCacheByInputName(std::string const& input) const
+{
+    std::string name = input;
+    std::string surname;
+
+    // The client can append "-Realm" to a name; this realm's own suffix is dropped
+    if (size_t const dashPos = name.rfind('-'); dashPos != std::string::npos)
+    {
+        if (std::shared_ptr<Realm const> currentRealm = sRealmList->GetCurrentRealm())
+        {
+            std::string suffix = name.substr(dashPos + 1);
+            std::string realmName = currentRealm->Name;
+            std::erase(suffix, ' ');
+            std::erase(realmName, ' ');
+            if (!suffix.empty() && StringEqualI(suffix, realmName))
+                name.erase(dashPos);
+        }
+    }
+
+    // Character names never contain blanks; anything after the first blank is the Classic 1.60 surname
+    size_t const spacePos = name.find(' ');
+    if (spacePos != std::string::npos)
+    {
+        surname = name.substr(spacePos + 1);
+        name.erase(spacePos);
+        surname.erase(0, surname.find_first_not_of(' '));
+        surname.erase(surname.find_last_not_of(' ') + 1);
+    }
+
+    if (!normalizePlayerName(name))
+        return nullptr;
+
+    if (!surname.empty())
+        return GetCharacterCacheByFullName(name, surname);
+
+    return GetCharacterCacheByName(name);
 }
 
 ObjectGuid CharacterCache::GetCharacterGuidByName(std::string const& name) const
 {
-    auto itr = _characterCacheByNameStore.find(name);
-    if (itr != _characterCacheByNameStore.end())
-        return itr->second->Guid;
+    if (CharacterCacheEntry const* entry = GetCharacterCacheByName(name))
+        return entry->Guid;
+
+    return ObjectGuid::Empty;
+}
+
+ObjectGuid CharacterCache::GetCharacterGuidByFullName(std::string const& name, std::string const& surname) const
+{
+    if (CharacterCacheEntry const* entry = GetCharacterCacheByFullName(name, surname))
+        return entry->Guid;
+
+    return ObjectGuid::Empty;
+}
+
+ObjectGuid CharacterCache::GetCharacterGuidByInputName(std::string const& input) const
+{
+    if (CharacterCacheEntry const* entry = GetCharacterCacheByInputName(input))
+        return entry->Guid;
 
     return ObjectGuid::Empty;
 }
@@ -330,9 +395,8 @@ uint32 CharacterCache::GetCharacterAccountIdByGuid(ObjectGuid guid) const
 
 uint32 CharacterCache::GetCharacterAccountIdByName(std::string const& name) const
 {
-    auto itr = _characterCacheByNameStore.find(name);
-    if (itr != _characterCacheByNameStore.end())
-        return itr->second->AccountId;
+    if (CharacterCacheEntry const* entry = GetCharacterCacheByName(name))
+        return entry->AccountId;
 
     return 0;
 }

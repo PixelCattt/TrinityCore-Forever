@@ -330,7 +330,7 @@ public:
 
         if (!target)
         {
-            targetGuid = sCharacterCache->GetCharacterGuidByName(name);
+            targetGuid = sCharacterCache->GetCharacterGuidByInputName(name);
             if (targetGuid.IsEmpty())
             {
                 handler->SendSysMessage(LANG_BANINFO_NOCHARACTER);
